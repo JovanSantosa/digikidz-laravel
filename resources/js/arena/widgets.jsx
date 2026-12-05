@@ -1,7 +1,22 @@
 import {useEffect,useRef,useState} from "react";
-import { X, Play, Flag, RotateCcw } from "lucide-react";
+import { X, Play, Flag, RotateCcw, Check, Loader2, AlertCircle, Pencil } from "lucide-react";
 import {initial,simulate} from "../lib/missions.mjs";
 export const pad=n=>String(n).padStart(2,"0");
+export function SaveStatusBadge({status}){
+ if(!status)return null;
+ const isSaved=status==="Tersimpan";
+ const isSaving=status.startsWith("Menyimpan");
+ const isError=status.startsWith("Gagal");
+ const isIdle=status==="Belum diedit";
+ const variant=isSaved?"saved":isSaving?"saving":isError?"error":isIdle?"idle":"neutral";
+ return <span className={"status-pill "+variant} aria-live="polite">
+  {isSaved&&<Check size={14} strokeWidth={3}/>}
+  {isSaving&&<Loader2 size={14} className="spin"/>}
+  {isError&&<AlertCircle size={14}/>}
+  {isIdle&&<Pencil size={13}/>}
+  <span>{status}</span>
+ </span>;
+}
 export function duration(ms){const s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(":");}
 export async function api(action,data={},key=""){
  const response=await fetch("/api/arena",{method:"POST",headers:{"Content-Type":"application/json",...(key?{"x-arena-key":key}:{})},body:JSON.stringify({action,...data})});

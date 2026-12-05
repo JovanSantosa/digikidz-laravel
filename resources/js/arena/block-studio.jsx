@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {Blocks,Braces,Download,Flag,GripVertical,Redo2,Trash2,Undo2,X} from "lucide-react";
 import {axes} from "../lib/missions.mjs";
 import {category,endOf,eventText,isContainer,label,palette,place} from "../lib/block-editor.mjs";
-import {Stage} from "./widgets";
+import {SaveStatusBadge,Stage} from "./widgets";
 import "../../css/studio.css";
 
 const cls=name=>"cat-"+name.toLowerCase();
@@ -110,7 +110,7 @@ export function BlockStudio({mission,program,edit,status,onDownload}){
  }
  const eventChosen=selection?.block?.kind==="event";
  return <div className="block-studio" ref={root}>
-  <div className="studio-bar"><span className="studio-title"><Blocks/>Arena Blok</span><span className="studio-status">{status}</span><div className="studio-actions"><button type="button" aria-label="Urungkan" title="Urungkan" disabled={!past.length} onClick={()=>history(true)}><Undo2/></button><button type="button" aria-label="Ulangi perubahan" title="Ulangi perubahan" disabled={!future.length} onClick={()=>history(false)}><Redo2/></button><button type="button" aria-label="Unduh proyek Scratch" title="Unduh proyek Scratch (.sb3)" onClick={onDownload}><Download/></button></div></div>
+  <div className="studio-bar"><span className="studio-title"><Blocks/>Arena Blok</span><SaveStatusBadge status={status}/><div className="studio-actions"><button type="button" aria-label="Urungkan" title="Urungkan" disabled={!past.length} onClick={()=>history(true)}><Undo2/></button><button type="button" aria-label="Ulangi perubahan" title="Ulangi perubahan" disabled={!future.length} onClick={()=>history(false)}><Redo2/></button><button type="button" aria-label="Unduh proyek Scratch" title="Unduh proyek Scratch (.sb3)" onClick={onDownload}><Download/></button></div></div>
   <div className="studio-grid"><aside className="block-library"><h3><Blocks/>Palet balok</h3><div className="library-inner"><div className="category-rail">{Object.keys(palette).map(c=><button type="button" key={c} className={cls(c)} aria-pressed={tab===c} onClick={()=>{setTab(c);clear()}}><i/>{c}</button>)}</div>
   <div className="palette-list"><h4>{tab}</h4>{palette[tab].map((b,i)=><button key={tab+i} type="button" {...bind({block:b})} className={"palette-block "+cls(tab)+(selection?.block===b?" selected":"")} onClick={()=>pick({block:b})}>{label(b)}</button>)}</div></div></aside>
   <section className="script-panel" data-workspace=""><h3><Braces/>Area skrip</h3><div className="script-canvas" ref={canvas}>

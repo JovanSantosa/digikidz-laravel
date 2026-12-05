@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {BlockStudio} from "./block-studio";
+import {SaveStatusBadge} from "./widgets";
 import {Download,RotateCcw} from "lucide-react";
 import {buildProjectFile,compile} from "../lib/export-scratch.mjs";
 
@@ -24,6 +25,7 @@ function LightStudio({mission,program,status,edit,controller,onReady}){
  const actions=useRef({edit,onReady});actions.current={edit,onReady};
  useEffect(()=>{
   controller.current={
+   getProgram:()=>current.current,
    getProject:()=>({targets:[
     {isStage:true,variables:{"arena-score":["skor",0],"arena-energy":["energi",3]},blocks:{}},
     {isStage:false,blocks:compile(current.current),variables:{},x:0,y:0,size:100,direction:90}
@@ -106,7 +108,7 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
   try{await downloadProject(controller.current.snapshot(),mission.title);}
   catch{setDownloadProblem("Proyek belum bisa diunduh. Silakan ulangi.");}
  }
- return <section className="native-studio"><div className="native-toolbar"><strong>Editor Scratch 3</strong><span aria-live="polite">{ready?status:problem?"Editor belum siap":phase}</span>
+ return <section className="native-studio"><div className="native-toolbar"><strong>Editor Scratch 3</strong>{ready?<SaveStatusBadge status={status}/>:<span aria-live="polite">{problem?"Editor belum siap":phase}</span>}
  <button type="button" onClick={download} disabled={!ready||locked}><Download size={16}/> Unduh .sb3</button></div>
  {downloadProblem&&<p role="alert">{downloadProblem}</p>}
  {!ready&&<div className="native-options">{problem&&<><span role="alert">{problem}</span><button type="button" onClick={onRetry}><RotateCcw size={14}/> Coba lagi</button></>}

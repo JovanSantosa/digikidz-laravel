@@ -25,7 +25,7 @@
 </IfModule>
 
 <IfModule mod_headers.c>
-    <FilesMatch "\.(js|css|svg|png|jpg|gif|ttf|woff2)$">
+    <FilesMatch "\.(js|css|svg|png|jpg|jpeg|webp|gif|ttf|woff|woff2)$">
         Header set Cache-Control "public, max-age=86400"
     </FilesMatch>
 </IfModule>

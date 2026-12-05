@@ -1,8 +1,9 @@
 import {Suspense,lazy,useEffect,useRef,useState} from "react";
-import { Gamepad2, Shield, BookOpen, Play, FlaskConical, Flag, Timer, Bug, Trophy, Check } from "lucide-react";
+import { Gamepad2, Shield, BookOpen, Play, FlaskConical, Flag, Timer, Bug, Trophy, Check, Save, ArrowRight } from "lucide-react";
 import {missions,fresh,practice} from "../lib/missions.mjs";
-import {Modal,api,duration,pad} from "./widgets";
+import {Modal,SaveStatusBadge,api,duration,pad} from "./widgets";
 import {ScratchStudio,nativeSave} from "./scratch-studio";
+import {PrepareWorkspacePreview,SpotlightTour} from "./PrepareTour";
 import {judgePractice} from "../lib/judge-scratch.mjs";
 const AdminPanel=lazy(()=>import("./AdminPanel"));
 const scratchLanguageKey="arena-scratch-language";
@@ -32,9 +33,9 @@ function readScratchLocale(){
  try{const saved=localStorage.getItem(scratchLanguageKey);return saved||"id";}catch{return "id";}
 }
 const scrollTop=()=>window.scrollTo({top:0,behavior:"instant"});
-function Brand(){return <span className="brand"><span className="brandIcon"><Gamepad2 size={22} strokeWidth={2.4}/></span>DIGI<span className="brandTail">KIDZ</span></span>}
+function Brand(){return <span className="brand"><span className="brandPill"><img src="/art/brand/logo.webp" alt="DIGIKIDZ" className="brandLogo"/></span><span className="brandArenaTag">Debug Arena</span></span>}
 function Header({screen,home,guide,admin}){return <header><div className="navWrap"><button type="button" className="brandBtn" onClick={home} aria-label="DIGIKIDZ Beranda"><Brand/></button><nav><button type="button" className={screen!=="admin"?"active":""} onClick={home}><Gamepad2/>Arena</button><button type="button" onClick={guide}><BookOpen/>Panduan</button></nav><button type="button" className={"adminBtn "+(screen==="admin"?"chosen":"")} onClick={admin}><Shield/>Panitia</button></div></header>}
-function Footer(){return <footer><Brand/><span>Scratch Debugging Challenge</span></footer>}
+function Footer(){return <footer><Brand/><span>Scratch Debugging Challenge · Since 2001</span></footer>}
 function RaceClock({deadline,offsetRef}){
  const [seconds,setSeconds]=useState(()=>Math.max(0,Math.ceil((deadline-(performance.now()+offsetRef.current))/1000)));
  useEffect(()=>{
@@ -46,7 +47,7 @@ function RaceClock({deadline,offsetRef}){
   const id=setInterval(update,250);
   return()=>clearInterval(id);
  },[deadline,offsetRef]);
- return <span className={"clock"+(seconds<=60?" urgent":"")}><Timer/>Sisa waktu {duration(seconds*1000)}</span>;
+ return <span className={"clock"+(seconds<=60?" urgent":"")}><Timer size={18}/><span className="clock-label">Sisa waktu</span><strong className="clock-time">{duration(seconds*1000)}</strong></span>;
 }
 function ScratchLanguagePicker({value,onChange,className=""}){
  return <div className={"scratchLangRow "+className}>
@@ -62,6 +63,7 @@ export default function App(){
  const [guideLocale,setGuideLocale]=useState("id");
  const controller=useRef(null);
  const [nativeReady,setNativeReady]=useState(false);
+ const [tutorialDone,setTutorialDone]=useState(false);
  const row=useRef(null),dirty=useRef(null),queue=useRef(Promise.resolve()),delay=useRef(null),offset=useRef(0),idxRef=useRef(0);
  idxRef.current=idx;
  function changeScratchLocale(value){
@@ -136,12 +138,13 @@ export default function App(){
    const r=await api("open",{code:candidate.code});
    updateRow(r);openMission(Math.max(0,missions.findIndex(m=>!r.answers[m.id])),r);
    setNativeReady(false);
+   setTutorialDone(false);
    if(r.started)localStorage.setItem("arena-code",r.code);
    screenTo(r.finished?"result":r.started?"race":"prepare");sm(null);scrollTop();
   }catch(e){ser(e.message)}finally{sb(false)}
  }
  async function start(){
-  if(!nativeReady || !controller.current || busy || screen!=="prepare")return;
+  if(!nativeReady || !tutorialDone || !controller.current || busy || screen!=="prepare")return;
   sb(true);ser("");
   try{
    const r=await api("start",{code:entry.code});localStorage.setItem("arena-code",r.code);
@@ -166,10 +169,16 @@ export default function App(){
   finally{sb(false);}
  }
  async function commitAndSave(){
-  if(busy)return;
-  sb(true);ser("");
-  try{await flushAndSave();}
-  finally{sb(false);}
+  if(busy||(screen==="race"&&!dirty.current&&!controller.current))return;
+  sb(true);ser("");ss("Menyimpan…");
+  try{
+   if(screen==="race")await controller.current?.flush?.();
+   if(screen==="race"&&!dirty.current&&controller.current){
+    const editor=controller.current.getProgram?{program:controller.current.getProgram()}:controller.current;
+    dirty.current={id:idxRef.current,editor};
+   }
+   await safeSave();
+  }finally{sb(false);}
  }
  async function finish(){sb(true);ser("");try{if(screen==="race")await controller.current?.flush?.();await save();const r=await api("finish",{code:row.current.code,revision:row.current.revision});updateRow(r);screenTo("result");sm(null);scrollTop()}catch(e){ser(e.message)}finally{sb(false)}}
  const waitingResult=screen==="race" && entry && !entry.finished && deadlineReached;
@@ -183,15 +192,34 @@ export default function App(){
  const guide=guideCopy[guideLocale];
  return <><Header screen={screen} home={()=>go("home")} guide={()=>popup("guide")} admin={()=>go("admin")}/>
  {screen==="home"&&<main className="content home">
- <section className="hero"><div className="heroArt" aria-hidden="true"/><div className="heroCopy"><span className="heroTag"><span className="pixelDot"/> SCRATCH DEBUGGING CHALLENGE</span><h1>DEBUG <em>ARENA</em></h1><p>Temukan bug, perbaiki blok Scratch, dan tuntaskan 10 misi coding di arena DIGIKIDZ.</p><ScratchLanguagePicker value={scratchLocale} onChange={changeScratchLocale}/><div className="actions"><button type="button" className="primary launch" onClick={enter}><Play fill="currentColor"/>{entry?.finished?"Lihat hasil":entry?.started?"Lanjutkan lomba":"Mulai lomba"}</button><button type="button" className="secondary trial" onClick={demo}><FlaskConical/>Coba latihan</button></div></div></section>
+ <section className="hero">
+  <div className="heroCopy">
+   <span className="heroTag"><span className="pixelDot"/> SCRATCH DEBUGGING CHALLENGE</span>
+   <h1>DEBUG <em>ARENA</em></h1>
+   <p>Temukan bug, perbaiki blok Scratch, dan tuntaskan 10 misi coding di arena resmi DIGIKIDZ.</p>
+   <ScratchLanguagePicker value={scratchLocale} onChange={changeScratchLocale}/>
+   <div className="actions">
+    <button type="button" className="primary launch" onClick={enter}><Play fill="currentColor"/>{entry?.finished?"Lihat hasil":entry?.started?"Lanjutkan lomba":"Mulai lomba"}</button>
+    <button type="button" className="secondary trial" onClick={demo}><FlaskConical/>Coba latihan</button>
+   </div>
+  </div>
+  <div className="heroStage" aria-hidden="true">
+   <img src="/art/brand/star.webp" alt="" className="heroStar heroStarA"/>
+   <img src="/art/brand/star.webp" alt="" className="heroStar heroStarB"/>
+   <img src="/art/brand/digi-rocket.webp" alt="" className="heroMascotRocket"/>
+   <img src="/art/brand/tobi.webp" alt="" className="heroMascotTobi"/>
+  </div>
+ </section>
  </main>}
  {screen==="admin"&&<Suspense fallback={<div className="content"><p className="muted">Memuat ruang panitia…</p></div>}><AdminPanel exit={()=>go("home")}/></Suspense>}
  {waitingResult&&<main className="content"><div className="workPanel result"><h1>Waktu habis</h1><p>Jawaban yang tersimpan hingga batas waktu dihitung. Mengambil hasil dari server…</p></div></main>}
  {(preparing||screen==="demo"||(screen==="race"&&!waitingResult))&&<main className="content studio-page"><button type="button" className="back" onClick={()=>go("home")}>‹ Kembali ke arena</button><div className="sectionLine editorHead"><div><span className="eyebrow"><Bug/>{preparing?"PERSIAPAN LOMBA":screen==="demo"?"LATIHAN BEBAS":"MISI "+pad(idx+1)+" / 10"}</span><h1>{preparing?"Siapkan editor":<>{primaryTitle}<span className="titleSub" lang={isScratchEn?"id":"en"}> ({secondaryTitle})</span></>}</h1></div>{screen==="race"&&<RaceClock deadline={entry.deadline} offsetRef={offset}/>}</div>
  {screen==="race"&&<div className="missionNav" aria-label="Pilih misi">{missions.map((m,i)=><button type="button" aria-label={"Misi "+(i+1)} aria-pressed={idx===i} key={i} disabled={busy} onClick={()=>switchMission(i)}>{pad(i+1)} {entry.answers[i]&&<Check size={12}/>}</button>)}</div>}
- {preparing?<div className="prepare-action"><p>{nativeReady?"Editor siap.":"Menyiapkan misi pertama."} Timer {entry.limitMinutes} menit mulai saat kamu menekan tombol di bawah.</p><button type="button" className="primary" disabled={!nativeReady||busy} onClick={start}><Play/>{busy?"Memulai…":"Mulai timer dan kerjakan"}</button></div>:<div className="brief"><Flag/><div><b>Target misi</b><p className="briefPrimary" lang={isScratchEn?"en":"id"}>{primaryGoal}</p><p className="briefSub" lang={isScratchEn?"id":"en"}><span className="briefBadge">{isScratchEn?"Indonesia":"English"}</span>{secondaryGoal}</p></div></div>}<ScratchStudio key={(screen==="demo"?"demo":"lomba")+mission.id} locked={preparing} mission={mission} program={program} code={entry?.code} status={screen==="demo"?"Mode latihan":status} edit={edit} controller={controller} onReady={setNativeReady} scratchLocale={scratchLocale} onScratchLocaleChange={changeScratchLocale}/>
+ {preparing?<div className="prepare-action" data-tour="start"><p>{!tutorialDone?"Ikuti panduan cara pengerjaan terlebih dahulu sebelum memulai lomba.":nativeReady?"Editor siap.":"Menyiapkan editor Scratch…"} Timer {entry.limitMinutes} menit mulai saat kamu menekan tombol di bawah.</p><div className="actions"><button type="button" className="primary" disabled={!nativeReady||!tutorialDone||busy} onClick={start}><Play/>{busy?"Memulai…":"Mulai timer dan kerjakan"}</button>{tutorialDone&&<button type="button" className="secondary" disabled={busy} onClick={()=>setTutorialDone(false)}>Lihat ulang tutorial</button>}</div></div>:<div className="brief"><Flag/><div><b>Target misi</b><p className="briefPrimary" lang={isScratchEn?"en":"id"}>{primaryGoal}</p><p className="briefSub" lang={isScratchEn?"id":"en"}><span className="briefBadge">{isScratchEn?"Indonesia":"English"}</span>{secondaryGoal}</p></div></div>}
+ {preparing?<PrepareWorkspacePreview limitMinutes={entry.limitMinutes}><ScratchStudio key="prepare-practice" locked={false} mission={practice} program={fresh(practice)} code={entry?.code} status="Mode tutorial (contoh latihan)" edit={edit} controller={controller} onReady={setNativeReady} scratchLocale={scratchLocale} onScratchLocaleChange={changeScratchLocale}/></PrepareWorkspacePreview>:<ScratchStudio key={(screen==="demo"?"demo":"lomba")+mission.id} locked={false} mission={mission} program={program} code={entry?.code} status={screen==="demo"?"Mode latihan":status} edit={edit} controller={controller} onReady={setNativeReady} scratchLocale={scratchLocale} onScratchLocaleChange={changeScratchLocale}/>}
+ {preparing&&<SpotlightTour active={!tutorialDone} onComplete={()=>setTutorialDone(true)}/>}
  {screen==="race"&&entry.answers[idx]?.note&&<p className="notice">{entry.answers[idx].note}</p>}
- {!preparing&&<div className="workBar">{screen==="demo"?<><button type="button" className="secondary" disabled={!nativeReady} onClick={()=>{const result=judgePractice(controller.current.getProject());sDemo(result.ok?"Benar! Robot maju 15 langkah ke kanan.":result.note||"Belum tepat. Periksa pemicu, arah, dan jarak gerak robot.")}}>Cek latihan</button><button type="button" className="primary" onClick={enter}><Play/>Masuk lomba</button></>:<><button type="button" className="secondary" disabled={busy} onClick={commitAndSave}>Simpan</button>{idx<9&&<button type="button" className="primary" disabled={busy} onClick={()=>switchMission(idx+1)}>Misi berikutnya</button>}<button type="button" className={idx===9?"primary":"textBtn"} disabled={busy} onClick={()=>popup("finish")}><Flag/>Selesai lomba</button></>}</div>}
+  {!preparing&&<div className="workBar">{screen==="demo"?<><button type="button" className="secondary" disabled={!nativeReady} onClick={()=>{const result=judgePractice(controller.current.getProject());sDemo(result.ok?"Benar! Robot maju 15 langkah ke kanan.":result.note||"Belum tepat. Periksa pemicu, arah, dan jarak gerak robot.")}}>Cek latihan</button><button type="button" className="primary" onClick={enter}><Play/>Masuk lomba</button></>:<><div className="save-control"><SaveStatusBadge status={status}/><button type="button" className="secondary save-btn" disabled={busy||!nativeReady} onClick={commitAndSave}><Save size={16}/>{status.startsWith("Menyimpan")?"Menyimpan…":"Simpan"}</button></div><div className="workBar-nav">{idx<9&&<button type="button" className="primary" disabled={busy} onClick={()=>switchMission(idx+1)}>Misi berikutnya <ArrowRight size={16}/></button>}<button type="button" className={idx===9?"primary":"finishBtn"} disabled={busy} onClick={()=>popup("finish")}><Flag size={16}/>Selesai lomba</button></div></>}</div>}
  {demoMsg&&<p className="notice" aria-live="polite">{demoMsg}</p>}
  </main>}
  {screen==="result"&&entry?.finished&&<main className="content"><div className="workPanel result"><span className="trophy"><Trophy size={42}/></span><span className="eyebrow">HASIL LOMBA</span><h1>{entry.timedOut?"Waktu habis":"Lomba selesai!"}</h1><p>{entry.name}, {entry.timedOut?"jawaban terakhir yang tersimpan sudah dinilai otomatis.":"jawabanmu sudah tercatat."}</p><div className="resultStats"><div><b>{entry.score}/10</b><small>Misi benar</small></div><div><b>{duration(entry.finished-entry.started)}</b><small>Total waktu</small></div></div><div className="resultsList">{missions.map((m,i)=><div key={i}><span>{pad(i+1)} · {m.title}</span><b className={entry.checks[i]?"yes":""}>{entry.checks[i]?"Benar":"Belum benar"}</b></div>)}</div><button type="button" className="secondary" onClick={()=>{localStorage.removeItem("arena-code");se(null);row.current=null;sc("");go("home")}}>Keluar dari sesi peserta</button></div></main>}

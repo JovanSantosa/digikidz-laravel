@@ -1,0 +1,31 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH deploy
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            cd /var/www/digikidz-laravel
+            git pull --ff-only
+            composer install --no-dev --optimize-autoloader --no-interaction
+            npm ci --no-audit --no-fund
+            npm run build
+            php artisan migrate --force
+            php artisan config:cache
+            php artisan route:cache
+            chmod -R ug+rwX storage bootstrap/cache
+            chown -R www-data:www-data /var/www/digikidz-laravel

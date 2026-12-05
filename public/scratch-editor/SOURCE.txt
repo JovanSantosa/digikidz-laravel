@@ -1,0 +1,21 @@
+Scratch GUI 15.4.0 — Scratch Foundation, AGPL-3.0-only.
+Upstream source and build inputs:
+https://registry.npmjs.org/@scratch/scratch-gui/-/scratch-gui-15.4.0.tgz
+https://github.com/scratchfoundation/scratch-editor
+Local integration change, 2026-12-04:
+In src/components/gui/gui.jsx, change the WebGlModal condition from
+  {isRendererSupported ? null : (
+to
+  {(isRendererSupported || window.arenaStage2D) ? null : (
+All other editor components come from the published standalone distribution.
+To reproduce the included derivative, replace the single occurrence of
+  Uj?null:l().createElement(Qv,{isRtl:P})
+in dist/scratch-gui-standalone.js with
+  (Uj||window.arenaStage2D)?null:l().createElement(Qv,{isRtl:P})
+The integration and supplemental Canvas preview source are served next to
+this file as arena.js and stage2d.js, respectively, under AGPL-3.0-only.
+
+For browsers with restricted script evaluation, the bundled parser keyword
+predicate ke (immediately before "var Oe,Le=ke(") is implemented as
+function ke(e){const t=new Set(e.split(" "));return e=>t.has(e)}
+instead of generating JavaScript for membership checks.

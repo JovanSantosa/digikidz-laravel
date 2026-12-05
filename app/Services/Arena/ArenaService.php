@@ -1,0 +1,447 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Arena;
+
+use App\Exceptions\ArenaException;
+use App\Models\Entry;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+final class ArenaService
+{
+    public function __construct(
+        private readonly MissionCatalog $catalog,
+        private readonly BlockGrader $grader,
+        private readonly Sb3Reader $sb3Reader,
+        private readonly ScratchJudge $scratchJudge,
+        private readonly RosterParser $rosterParser,
+    ) {}
+
+    public function nowMs(): int
+    {
+        return (int) floor(microtime(true) * 1000);
+    }
+
+    /**
+     * @return list<bool>
+     */
+    public function grades(Entry $row): array
+    {
+        if (is_array($row->checks)) {
+            return array_map(static fn (mixed $v): bool => (bool) $v, $row->checks);
+        }
+
+        $answers = is_array($row->answers) ? $row->answers : [];
+
+        return array_map(
+            fn (array $m): bool => $this->grader->pass($m['id'], $answers[$m['id']] ?? null),
+            $this->catalog->missions(),
+        );
+    }
+
+    public function deadline(Entry $row): ?int
+    {
+        return $row->started === null ? null : $row->started + ($row->limit_minutes * 60000);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function display(Entry $row, int $now, bool $includeAnswers = true): array
+    {
+        $endsAt = $this->deadline($row);
+        $timedOut = $row->finished === null && $endsAt !== null && $now >= $endsAt;
+        $finished = $timedOut ? $endsAt : $row->finished;
+        $checks = $finished !== null ? $this->grades($row) : null;
+
+        $payload = [
+            'code' => $row->code,
+            'name' => $row->name,
+            'limitMinutes' => $row->limit_minutes,
+            'started' => $row->started,
+            'deadline' => $endsAt,
+            'finished' => $finished,
+            'timedOut' => $timedOut,
+            'checks' => $checks,
+            'score' => $checks !== null ? count(array_filter($checks)) : null,
+            'revision' => $row->revision,
+            'now' => $now,
+        ];
+
+        if ($includeAnswers) {
+            $payload['answers'] = (object) (is_array($row->answers) ? $row->answers : []);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @return array{entries: list<array<string, mixed>>, now: int}
+     */
+    public function listEntries(): array
+    {
+        $now = $this->nowMs();
+        $rows = Entry::query()
+            ->select(['code', 'name', 'limit_minutes', 'started', 'finished', 'revision', 'score', 'checks', 'answers'])
+            ->get();
+
+        $missions = $this->catalog->missions();
+        $entries = [];
+
+        foreach ($rows as $row) {
+            $answers = is_array($row->answers) ? $row->answers : [];
+            $sb3Missions = [];
+            foreach ($missions as $m) {
+                if (($answers[$m['id']]['format'] ?? null) === 'sb3') {
+                    $sb3Missions[] = $m['id'];
+                }
+            }
+            $item = $this->display($row, $now, false);
+            $item['sb3Missions'] = $sb3Missions;
+            $entries[] = $item;
+        }
+
+        usort($entries, function (array $a, array $b): int {
+            if ($a['finished'] === null || $b['finished'] === null) {
+                $nullCmp = ($a['finished'] === null ? 1 : 0) <=> ($b['finished'] === null ? 1 : 0);
+
+                return $nullCmp !== 0 ? $nullCmp : $this->compareIndonesian($a['name'], $b['name']);
+            }
+
+            $scoreCmp = ($b['score'] ?? 0) <=> ($a['score'] ?? 0);
+            if ($scoreCmp !== 0) {
+                return $scoreCmp;
+            }
+
+            $durationCmp = ($a['finished'] - $a['started']) <=> ($b['finished'] - $b['started']);
+            if ($durationCmp !== 0) {
+                return $durationCmp;
+            }
+
+            return $this->compareIndonesian($a['name'], $b['name']);
+        });
+
+        return [
+            'entries' => $entries,
+            'now' => $now,
+        ];
+    }
+
+    /**
+     * @return array{entries: list<array<string, mixed>>, now: int, added: int}
+     */
+    public function issueRoster(string $roster, int $minutes): array
+    {
+        if ($minutes < 1 || $minutes > 1440) {
+            throw new ArenaException('Isi durasi 1–1440 menit.');
+        }
+
+        $parsed = $this->rosterParser->parse($roster);
+        $codes = array_column($parsed, 'code');
+
+        $conflicts = Entry::query()->whereIn('code', $codes)->pluck('code')->all();
+        if ($conflicts !== []) {
+            throw new ArenaException('Kode sudah terdaftar: '.implode(', ', $conflicts).'. Daftar ini belum ditambahkan.', 409);
+        }
+
+        $rows = array_map(static fn (array $entry): array => [
+            'name' => $entry['name'],
+            'code' => $entry['code'],
+            'limit_minutes' => $minutes,
+            'answers' => '{}',
+            'revision' => 0,
+        ], $parsed);
+
+        try {
+            Entry::query()->insert($rows);
+        } catch (QueryException $e) {
+            $msg = $e->getMessage();
+            if (($e->errorInfo[1] ?? null) === 1062 || str_contains($msg, 'Duplicate entry') || str_contains($msg, 'UNIQUE constraint')) {
+                throw new ArenaException('Ada kode yang baru saja didaftarkan. Perbarui rekap dan cek kembali daftar.', 409);
+            }
+            throw $e;
+        }
+
+        return [
+            ...$this->listEntries(),
+            'added' => count($parsed),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function openParticipant(string $rawCode): array
+    {
+        $row = $this->findOrFail($rawCode);
+
+        return $this->display($row, $this->nowMs());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function startParticipant(string $rawCode): array
+    {
+        $row = $this->findOrFail($rawCode);
+        if ($row->started === null) {
+            Entry::query()
+                ->where('code', $row->code)
+                ->whereNull('started')
+                ->update(['started' => $this->nowMs()]);
+            $row = $this->findOrFail($row->code);
+        }
+
+        return $this->display($row, $this->nowMs());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function saveBinary(string $rawCode, int $missionId, int $revision, string $bytes): array
+    {
+        $row = $this->findOrFail($rawCode);
+        $this->ensureActiveAttempt($row, $revision);
+
+        $now = $this->nowMs();
+        if ($row->finished !== null || $now >= $this->deadline($row)) {
+            return $this->display($row, $now);
+        }
+
+        if ($this->catalog->find($missionId) === null) {
+            throw new ArenaException('Misi tidak valid.');
+        }
+
+        $project = $this->sb3Reader->read($bytes);
+        $result = $this->scratchJudge->assessScratch(
+            $project,
+            $this->grader->solution($missionId),
+            in_array($missionId, [4, 5, 8], true),
+        );
+
+        $disk = Storage::disk($this->diskName());
+        $uploaded = 'projects/'.$row->code.'/'.$missionId.'/'.Str::uuid()->toString().'.sb3';
+        $disk->put($uploaded, $bytes);
+
+        $answers = is_array($row->answers) ? $row->answers : [];
+        $prior = ($answers[$missionId]['format'] ?? null) === 'sb3' ? ($answers[$missionId]['key'] ?? null) : null;
+
+        $entryData = ['format' => 'sb3', 'key' => $uploaded];
+        if (! empty($result['note'])) {
+            $entryData['note'] = $result['note'];
+        }
+        $answers[$missionId] = $entryData;
+
+        $checks = $this->grades($row);
+        $checks[$missionId] = $result['ok'];
+
+        $affected = $this->guardedUpdate($row->code, $revision, $now, [
+            'answers' => json_encode((object) $answers, JSON_UNESCAPED_UNICODE),
+            'checks' => json_encode($checks),
+            'score' => count(array_filter($checks)),
+        ]);
+
+        if ($affected > 0 && is_string($prior) && $prior !== '') {
+            try {
+                $disk->delete($prior);
+            } catch (\Throwable) {
+            }
+        }
+
+        if ($affected === 0) {
+            try {
+                $disk->delete($uploaded);
+            } catch (\Throwable) {
+            }
+            $current = $this->display($this->findOrFail($row->code), $this->nowMs());
+            if ($current['finished'] !== null) {
+                return $current;
+            }
+            throw new ArenaException('Data berubah di tab lain. Muat ulang halaman.', 409);
+        }
+
+        return $this->display($this->findOrFail($row->code), $this->nowMs());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function saveProgram(string $rawCode, int $missionId, int $revision, mixed $program): array
+    {
+        $row = $this->findOrFail($rawCode);
+        $this->ensureActiveAttempt($row, $revision);
+
+        $now = $this->nowMs();
+        if ($row->finished !== null || $now >= $this->deadline($row)) {
+            return $this->display($row, $now);
+        }
+
+        $mission = $this->catalog->find($missionId);
+        if ($mission === null) {
+            throw new ArenaException('Misi tidak valid.');
+        }
+
+        if (! $this->catalog->valid($mission, $program)) {
+            throw new ArenaException('Susunan blok tidak valid.');
+        }
+
+        $answers = is_array($row->answers) ? $row->answers : [];
+        if (($answers[$missionId]['format'] ?? null) === 'sb3') {
+            throw new ArenaException('Muat ulang untuk menggunakan editor Scratch.', 409);
+        }
+
+        $answers[$missionId] = $program;
+        $checks = $this->grades($row);
+        $checks[$missionId] = $this->grader->pass($missionId, $program);
+
+        $affected = $this->guardedUpdate($row->code, $revision, $now, [
+            'answers' => json_encode((object) $answers, JSON_UNESCAPED_UNICODE),
+            'checks' => json_encode($checks),
+            'score' => count(array_filter($checks)),
+        ]);
+
+        if ($affected === 0) {
+            $current = $this->display($this->findOrFail($row->code), $this->nowMs());
+            if ($current['finished'] !== null) {
+                return $current;
+            }
+            throw new ArenaException('Data berubah di tab lain. Muat ulang halaman.', 409);
+        }
+
+        return $this->display($this->findOrFail($row->code), $this->nowMs());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function finishParticipant(string $rawCode, int $revision): array
+    {
+        $row = $this->findOrFail($rawCode);
+        $this->ensureActiveAttempt($row, $revision);
+
+        $now = $this->nowMs();
+        if ($row->finished !== null || $now >= $this->deadline($row)) {
+            return $this->display($row, $now);
+        }
+
+        $checks = $this->grades($row);
+        $affected = $this->guardedUpdate($row->code, $revision, $now, [
+            'finished' => $now,
+            'checks' => json_encode($checks),
+            'score' => count(array_filter($checks)),
+        ]);
+
+        if ($affected === 0) {
+            $current = $this->display($this->findOrFail($row->code), $this->nowMs());
+            if ($current['finished'] !== null) {
+                return $current;
+            }
+            throw new ArenaException('Data berubah di tab lain. Muat ulang halaman.', 409);
+        }
+
+        return $this->display($this->findOrFail($row->code), $this->nowMs());
+    }
+
+    public function getProjectBytes(string $rawCode, int $missionId, bool $forAdmin = false): string
+    {
+        $code = strtoupper(trim($rawCode));
+        $row = Entry::query()->where('code', $code)->first();
+        if ($row === null) {
+            throw new ArenaException(
+                $forAdmin ? 'Peserta tidak ditemukan.' : 'Kode peserta belum ditemukan. Periksa kembali kode dari panitia.',
+                404,
+            );
+        }
+
+        $answers = is_array($row->answers) ? $row->answers : [];
+        $ref = $answers[$missionId] ?? null;
+        if (($ref['format'] ?? null) !== 'sb3' || ! is_string($ref['key'] ?? null)) {
+            throw new ArenaException(
+                $forAdmin ? 'Berkas .sb3 untuk misi ini tidak ditemukan.' : 'Proyek tersimpan tidak ditemukan.',
+                404,
+            );
+        }
+
+        $disk = Storage::disk($this->diskName());
+        if (! $disk->exists($ref['key'])) {
+            throw new ArenaException('Proyek tersimpan tidak ditemukan.', 404);
+        }
+
+        $bytes = $disk->get($ref['key']);
+        if ($bytes === null) {
+            throw new ArenaException('Proyek tersimpan tidak ditemukan.', 404);
+        }
+
+        return $bytes;
+    }
+
+    private function findOrFail(string $rawCode): Entry
+    {
+        $code = strtoupper(trim($rawCode));
+        $row = Entry::query()->where('code', $code)->first();
+        if ($row === null) {
+            throw new ArenaException('Kode peserta belum ditemukan. Periksa kembali kode dari panitia.', 404);
+        }
+
+        return $row;
+    }
+
+    private function ensureActiveAttempt(Entry $row, int $revision): void
+    {
+        if ($row->started === null) {
+            throw new ArenaException('Mulai lomba terlebih dahulu.');
+        }
+
+        $now = $this->nowMs();
+        if ($row->finished !== null || $now >= $this->deadline($row)) {
+            return;
+        }
+
+        if ($row->revision !== $revision) {
+            throw new ArenaException('Data berubah di tab lain. Muat ulang halaman sebelum melanjutkan.', 409);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function guardedUpdate(string $code, int $revision, int $now, array $values): int
+    {
+        $query = Entry::query()
+            ->where('code', $code)
+            ->where('revision', $revision)
+            ->whereNull('finished');
+
+        if (DB::getDriverName() === 'mysql') {
+            $query->whereRaw('(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3)) * 1000) < started + limit_minutes * 60000');
+        } else {
+            $query->whereRaw('? < started + limit_minutes * 60000', [$now]);
+        }
+
+        $values['revision'] = DB::raw('revision + 1');
+
+        return $query->update($values);
+    }
+
+    private function diskName(): string
+    {
+        return (string) config('arena.storage_disk', 'local');
+    }
+
+    private function compareIndonesian(string $a, string $b): int
+    {
+        if (class_exists(\Collator::class)) {
+            $collator = new \Collator('id_ID');
+            $cmp = $collator->compare($a, $b);
+            if ($cmp !== false) {
+                return $cmp;
+            }
+        }
+
+        return strnatcasecmp($a, $b);
+    }
+}

@@ -1,0 +1,123 @@
+import {useEffect,useRef,useState} from "react";
+import {useLanguage} from "./arena-language";
+import {BlockStudio} from "./block-studio";
+import {Download,RotateCcw} from "lucide-react";
+import {buildProjectFile,compile} from "../lib/export-scratch.mjs";
+
+export async function nativeSave(code,id,revision,blob){
+ const response=await fetch("/api/arena",{method:"POST",headers:{"Content-Type":"application/x.scratch.sb3","x-participant-code":code,"x-mission":String(id),"x-revision":String(revision)},body:blob});
+ const data=await response.json();if(!response.ok)throw Error(data.error||"Proyek gagal disimpan.");return data;
+}
+async function loadProject(mission,saved,code){
+ if(saved?.format!=="sb3")return (await buildProjectFile(mission,saved)).arrayBuffer();
+ const res=await fetch("/api/arena",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"project",code,id:mission.id})});
+ if(!res.ok)throw Error("Proyek tersimpan belum bisa dibuka. Coba lagi.");return res.arrayBuffer();
+}
+
+async function downloadProject(blob,title){
+ const url=URL.createObjectURL(await blob);
+ const a=document.createElement("a");a.href=url;a.download=title+".sb3";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+
+function LightStudio({mission,program,status,edit,controller,onReady}){
+ const [draft,setDraft]=useState(program),[downloadError,setDownloadError]=useState(""),current=useRef(program);
+ const actions=useRef({edit,onReady});actions.current={edit,onReady};
+ useEffect(()=>{
+  controller.current={
+   getProject:()=>({targets:[
+    {isStage:true,variables:{"arena-score":["skor",0],"arena-energy":["energi",3]},blocks:{}},
+    {isStage:false,blocks:compile(current.current),variables:{},x:0,y:0,size:100,direction:90}
+   ]})
+  };
+  actions.current.onReady(true);
+  return()=>{controller.current=null;actions.current.onReady(false);};
+ },[controller]);
+ return <>{downloadError&&<p role="alert">{downloadError}</p>}<BlockStudio mission={mission} program={draft} status={status}
+  edit={next=>{current.current=next;setDraft(next);actions.current.edit({program:next});}}
+  onDownload={()=>downloadProject(buildProjectFile(mission,current.current),mission.title).catch(e=>setDownloadError(e.message))}/></>;
+}
+
+const editorDocument = (locale,notice) => `<!doctype html>
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/"><title>Editor Scratch · DIGIKIDZ</title>
+<link rel="stylesheet" href="/scratch-editor/frame.css"></head>
+<body><div id="scratch-root"></div><div id="notice" role="status">${notice}</div>
+<script src="/scratch-editor/connect.js"></script></body></html>`;
+
+function NativeStudio({mission,program,code,status,edit,controller,onReady,locked,onRetry,onLight}){
+ const {locale,choose,t}=useLanguage();
+ const host=useRef(null),initial=useRef({mission,program,code});
+ const callbacks=useRef(null);callbacks.current={edit,onReady,locale,choose,t};
+ const [problem,setProblem]=useState(""),[downloadProblem,setDownloadProblem]=useState("");
+ const [phase,setPhase]=useState("Mengunduh komponen Scratch…"),[ready,setReady]=useState(false);
+
+ useEffect(()=>{
+  const iframe=document.createElement("iframe");
+  const project=initial.current;
+  let active=true,loading=false,api,timer;
+  iframe.title="Editor Scratch — "+project.mission.title;
+  iframe.allowFullscreen=true;
+  const changed=()=>{if(active && api)callbacks.current.edit(api);};
+  function fail(message){
+   if(!active)return;
+   active=false;
+   clearTimeout(timer);
+   iframe.remove();
+   setProblem(message);
+  }
+  async function connected(event){
+   if(!active || loading)return;
+   loading=true;
+   clearTimeout(timer);
+   timer=setTimeout(()=>fail("Blok misi belum selesai dibuka. Tekan Coba lagi untuk membuka ulang proyek."),60000);
+   setPhase("Membuka blok misi…");
+   try{
+    api=event.detail;
+    const bytes=await loadProject(project.mission,project.program,project.code);
+    if(!active)return;
+    await api.mount(bytes,project.mission.title,callbacks.current.locale,value=>{if(active)callbacks.current.choose(value)});
+    if(!active)return;
+    clearTimeout(timer);
+    controller.current=api;
+    setReady(true);callbacks.current.onReady(true);
+   }catch{fail("Proyek misi gagal dibuka di Scratch. Silakan coba lagi.");}
+  }
+  const bootError=e=>fail(e.detail);
+  // Listen on this exact iframe before attaching it. Each retry owns a fresh frame.
+  iframe.addEventListener("scratch-connected",connected);
+  iframe.addEventListener("scratch-failed",bootError);
+  iframe.addEventListener("scratch-edited",changed);
+  callbacks.current.onReady(false);
+  timer=setTimeout(()=>fail("Unduhan editor belum selesai. Tekan Coba lagi atau buka editor ringan jika tersedia."),90000);
+  iframe.srcdoc=editorDocument(callbacks.current.locale,callbacks.current.t("Mengunduh komponen Scratch…"));
+  host.current.appendChild(iframe);
+  return ()=>{
+   active=false;clearTimeout(timer);
+   iframe.removeEventListener("scratch-connected",connected);
+   iframe.removeEventListener("scratch-failed",bootError);
+   iframe.removeEventListener("scratch-edited",changed);
+   if(controller.current===api)controller.current=null;
+   iframe.remove();
+  };
+ },[controller]);
+
+ async function download(){
+  setDownloadProblem("");
+  try{await downloadProject(controller.current.snapshot(),mission.title);}
+  catch{setDownloadProblem("Proyek belum bisa diunduh. Silakan ulangi.");}
+ }
+ return <section className="native-studio"><div className="native-toolbar"><strong>{t("Editor Scratch 3")}</strong><span aria-live="polite">{t(ready?status:problem?"Editor belum siap":phase)}</span>
+ <button type="button" onClick={download} disabled={!ready||locked}><Download size={16}/> {t("Unduh .sb3")}</button></div>
+ {downloadProblem&&<p role="alert">{t(downloadProblem)}</p>}
+ {!ready&&<div className="native-options">{problem&&<><span role="alert">{t(problem)}</span><button onClick={onRetry}><RotateCcw size={14}/> {t("Coba lagi")}</button></>}
+ {initial.current.program?.format!=="sb3"&&<button onClick={onLight}>{t("Gunakan editor ringan")}</button>}</div>}
+ <div ref={host} className="native-scroll" inert={locked || undefined} aria-hidden={locked || undefined} style={locked?{opacity:0}:undefined}/>
+ <small className="native-credit">Scratch Foundation · <a href="/scratch-editor/SOURCE.txt" target="_blank" rel="noreferrer">{t("Sumber editor")}</a> · <a href="/scratch-editor/LICENSE" target="_blank" rel="noreferrer">{t("Lisensi")}</a></small></section>;
+}
+
+export function ScratchStudio(props){
+ const [version,retry]=useState(0),[light,useLight]=useState(false);
+ if(light)return <div inert={props.locked || undefined} style={props.locked?{visibility:"hidden"}:undefined}><LightStudio {...props}/></div>;
+ return <NativeStudio key={version} {...props} onRetry={()=>retry(v=>v+1)} onLight={()=>useLight(true)}/>;
+}

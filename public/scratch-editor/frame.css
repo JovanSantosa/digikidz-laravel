@@ -1,0 +1,1 @@
+html,body,#scratch-root{width:100%;height:100%;margin:0}*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#f5f4fa}#notice{position:fixed;inset:0;display:grid;place-content:center;background:#f5f4fa;color:#49396b;z-index:100000;text-align:center;padding:24px}#notice[hidden]{display:none}

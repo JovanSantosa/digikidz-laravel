@@ -36,8 +36,10 @@
               const sprite = vm.runtime.targets.find(target => !target.isStage && target.isOriginal);
               if (sprite) vm.setEditingTarget(sprite.id);
               if (!vm.renderer) window.arenaStage2D(vm);
+              const hasBlocks = Boolean(sprite?.blocks?._blocks && Object.keys(sprite.blocks._blocks).length > 0);
+              const readySelector = hasBlocks ? ".blocklyBlockCanvas .blocklyDraggable" : ".blocklyBlockCanvas";
               const reveal = () => {
-                if (!root.querySelector(".blocklyBlockCanvas .blocklyDraggable")) {
+                if (!root.querySelector(readySelector)) {
                   requestAnimationFrame(reveal);
                   return;
                 }

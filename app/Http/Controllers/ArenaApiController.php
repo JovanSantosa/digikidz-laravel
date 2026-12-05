@@ -30,8 +30,11 @@ final class ArenaApiController extends Controller
             $actualOrigin = $originScheme.'://'.$originHost.$originPort;
 
             $protoHeader = $request->header('X-Forwarded-Proto');
-            $proto = is_string($protoHeader) && $protoHeader !== ''
-                ? trim(explode(',', $protoHeader)[0])
+            $forwardedProto = is_string($protoHeader) && $protoHeader !== ''
+                ? strtolower(trim(explode(',', $protoHeader)[0]))
+                : '';
+            $proto = in_array($forwardedProto, ['http', 'https'], true)
+                ? $forwardedProto
                 : $request->getScheme();
             $expectedOrigin = $proto.'://'.$request->getHttpHost();
 
@@ -47,13 +50,13 @@ final class ArenaApiController extends Controller
             if ((int) $request->header('Content-Length', '0') > Sb3Reader::MAX_PROJECT_BYTES) {
                 return $this->fail('Ukuran proyek melebihi 12 MB.', 413);
             }
-            $missionRaw = $request->header('x-mission');
-            $revisionRaw = $request->header('x-revision');
+            $missionRaw = (string) $request->header('x-mission', '');
+            $revisionRaw = (string) $request->header('x-revision', '');
             $body = [
                 'action' => 'save',
                 'code' => $request->header('x-participant-code'),
-                'id' => is_numeric($missionRaw) ? (int) $missionRaw : null,
-                'revision' => is_numeric($revisionRaw) ? (int) $revisionRaw : null,
+                'id' => preg_match('/^\d+$/', $missionRaw) === 1 ? (int) $missionRaw : null,
+                'revision' => preg_match('/^\d+$/', $revisionRaw) === 1 ? (int) $revisionRaw : null,
             ];
         } else {
             $decoded = json_decode($request->getContent(), true);
@@ -68,7 +71,8 @@ final class ArenaApiController extends Controller
         try {
             if (in_array($action, ['issue', 'list', 'download'], true)) {
                 $adminKey = (string) config('arena.admin_key', '');
-                if ($adminKey === '' || $request->header('x-arena-key') !== $adminKey) {
+                $providedKey = (string) $request->header('x-arena-key', '');
+                if ($adminKey === '' || ! hash_equals($adminKey, $providedKey)) {
                     return $this->fail('Kunci panitia belum sesuai.', 403);
                 }
 

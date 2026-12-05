@@ -32,9 +32,11 @@ window.arenaStage2D = function installStage(vm) {
       this.runtime.requestTargetsUpdate(this);
     };
   }
+  let attached=false;
   function draw(){
     const host=document.querySelector('[class*="stage-wrapper_stage-canvas-wrapper"]');
-    if(host&&!host.contains(panel))host.append(panel);
+    if(host&&!host.contains(panel)){host.append(panel);attached=true;}
+    if(attached&&!canvas.isConnected)return;
     ctx.fillStyle="#fff";ctx.fillRect(0,0,480,360);
     for(const target of runtime.targets){
       adapt(target);

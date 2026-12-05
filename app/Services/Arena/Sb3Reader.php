@@ -51,12 +51,16 @@ final class Sb3Reader
                     if ($stat === false) {
                         continue;
                     }
-                    $total += (int) ($stat['size'] ?? 0);
+                    $size = (int) ($stat['size'] ?? 0);
+                    if ($size < 0) {
+                        throw new ArenaException('Berkas .sb3 tidak valid.');
+                    }
+                    $total += $size;
                     if ($total > self::MAX_TOTAL_BYTES) {
                         throw new ArenaException('Proyek terlalu besar.');
                     }
                     if (($stat['name'] ?? '') === 'project.json') {
-                        if ((int) ($stat['size'] ?? 0) > self::MAX_JSON_BYTES) {
+                        if ($size > self::MAX_JSON_BYTES) {
                             throw new ArenaException('Jumlah skrip terlalu besar.');
                         }
                         $projectIndex = $i;
@@ -67,7 +71,7 @@ final class Sb3Reader
                     throw new ArenaException('Berkas proyek Scratch tidak lengkap.');
                 }
 
-                $rawJson = $zip->getFromIndex($projectIndex);
+                $rawJson = $zip->getFromIndex($projectIndex, self::MAX_JSON_BYTES + 1);
                 if ($rawJson === false || strlen($rawJson) > self::MAX_JSON_BYTES) {
                     throw new ArenaException('Berkas proyek Scratch tidak lengkap.');
                 }

@@ -14,6 +14,9 @@ final class ScratchJudge
         'spasi' => 'space',
     ];
 
+    /** @var array<string, list<list<array{state: array<string, int|float>, history: list<array<string, int|float>>}>>> */
+    private array $expectedRuns = [];
+
     public function __construct(
         private readonly MissionCatalog $catalog,
     ) {}
@@ -31,18 +34,22 @@ final class ScratchJudge
                 return ['ok' => false];
             }
 
-            foreach (BlockGrader::TEST_OFFSETS as $offset) {
-                $expected = array_merge(MissionCatalog::INITIAL, [
+            $hatMaps = $this->buildHatMaps($targets);
+            $expectedRuns = $this->expectedRuns($ref);
+            $events = ['kanan', 'atas', 'spasi', 'bendera', $ref['event'], $ref['event']];
+
+            foreach (BlockGrader::TEST_OFFSETS as $offsetIdx => $offset) {
+                $seed = array_merge(MissionCatalog::INITIAL, [
                     'x' => (float) $offset,
                     'y' => (float) -$offset,
                     'skor' => (float) $offset,
                     'energi' => (float) $offset,
                     'ukuran' => 97.0,
                 ]);
-                $world = $this->createEnvironment($project, $expected);
+                $world = $this->createEnvironment($targets, $hatMaps, $seed);
 
-                foreach (['kanan', 'atas', 'spasi', 'bendera', $ref['event'], $ref['event']] as $event) {
-                    $want = $this->catalog->simulate($ref, $expected, $event);
+                foreach ($events as $evIdx => $event) {
+                    $want = $expectedRuns[$offsetIdx][$evIdx];
                     $got = $this->execute($world, $event);
 
                     if (! $this->sameState($want['state'], $got['state'])) {
@@ -58,7 +65,6 @@ final class ScratchJudge
                             }
                         }
                     }
-                    $expected = $want['state'];
                 }
             }
 
@@ -68,6 +74,39 @@ final class ScratchJudge
         } catch (\Throwable) {
             return ['ok' => false, 'note' => 'Susunan skrip belum bisa diuji secara otomatis.'];
         }
+    }
+
+    /**
+     * @param  array{event: string, blocks: list<array<string, mixed>>}  $ref
+     * @return list<list<array{state: array<string, int|float>, history: list<array<string, int|float>>}>>
+     */
+    private function expectedRuns(array $ref): array
+    {
+        $cacheKey = json_encode($ref) ?: '';
+        if (isset($this->expectedRuns[$cacheKey])) {
+            return $this->expectedRuns[$cacheKey];
+        }
+
+        $runs = [];
+        $events = ['kanan', 'atas', 'spasi', 'bendera', $ref['event'], $ref['event']];
+        foreach (BlockGrader::TEST_OFFSETS as $offset) {
+            $expected = array_merge(MissionCatalog::INITIAL, [
+                'x' => (float) $offset,
+                'y' => (float) -$offset,
+                'skor' => (float) $offset,
+                'energi' => (float) $offset,
+                'ukuran' => 97.0,
+            ]);
+            $row = [];
+            foreach ($events as $event) {
+                $want = $this->catalog->simulate($ref, $expected, $event);
+                $row[] = ['state' => $want['state'], 'history' => $want['history']];
+                $expected = $want['state'];
+            }
+            $runs[] = $row;
+        }
+
+        return $this->expectedRuns[$cacheKey] = $runs;
     }
 
     /**
@@ -97,15 +136,60 @@ final class ScratchJudge
     }
 
     /**
-     * @param  array<string, mixed>  $project
+     * @param  list<mixed>  $rawTargets
+     * @return list<array<string, list<string|null>>>
+     */
+    private function buildHatMaps(array $rawTargets): array
+    {
+        $maps = [];
+        foreach ($rawTargets as $t) {
+            $hats = [
+                'bendera' => [],
+                'kanan' => [],
+                'atas' => [],
+                'spasi' => [],
+            ];
+            $blocks = is_array($t['blocks'] ?? null) ? $t['blocks'] : [];
+            foreach ($blocks as $b) {
+                if (! is_array($b) || empty($b['topLevel'])) {
+                    continue;
+                }
+                $opcode = $b['opcode'] ?? '';
+                $next = is_string($b['next'] ?? null) ? $b['next'] : null;
+                if ($opcode === 'event_whenflagclicked') {
+                    $hats['bendera'][] = $next;
+                } elseif ($opcode === 'event_whenkeypressed') {
+                    $key = $b['fields']['KEY_OPTION'][0] ?? null;
+                    if ($key === 'any') {
+                        $hats['kanan'][] = $next;
+                        $hats['atas'][] = $next;
+                        $hats['spasi'][] = $next;
+                    } elseif ($key === 'right arrow') {
+                        $hats['kanan'][] = $next;
+                    } elseif ($key === 'up arrow') {
+                        $hats['atas'][] = $next;
+                    } elseif ($key === 'space') {
+                        $hats['spasi'][] = $next;
+                    }
+                }
+            }
+            $maps[] = $hats;
+        }
+
+        return $maps;
+    }
+
+    /**
+     * @param  list<mixed>  $rawTargets
+     * @param  list<array<string, list<string|null>>>  $hatMaps
      * @param  array<string, float>  $seed
      */
-    private function createEnvironment(array $project, array $seed): ScratchWorld
+    private function createEnvironment(array $rawTargets, array $hatMaps, array $seed): ScratchWorld
     {
-        $original = null;
-        foreach ($project['targets'] as $t) {
+        $originalIndex = null;
+        foreach ($rawTargets as $index => $t) {
             if (is_array($t) && empty($t['isStage'])) {
-                $original = $t;
+                $originalIndex = $index;
                 break;
             }
         }
@@ -113,9 +197,9 @@ final class ScratchJudge
         $shared = [];
         $targets = [];
 
-        foreach ($project['targets'] as $t) {
+        foreach ($rawTargets as $index => $t) {
             $isStage = ! empty($t['isStage']);
-            $isPrimary = $t === $original;
+            $isPrimary = $index === $originalIndex;
             $variables = is_array($t['variables'] ?? null) ? $t['variables'] : [];
             $locals = [];
 
@@ -133,6 +217,7 @@ final class ScratchJudge
             $targets[] = new ScratchTarget(
                 blocks: is_array($t['blocks'] ?? null) ? $t['blocks'] : [],
                 locals: $locals,
+                hats: $hatMaps[$index] ?? [],
                 stage: $isStage,
                 primary: $isPrimary,
                 x: $isPrimary ? (float) $seed['x'] : $this->numeric($t['x'] ?? 0),
@@ -161,6 +246,11 @@ final class ScratchJudge
         };
 
         foreach ($world->targets as $t) {
+            $hatStarts = $t->hats[$event] ?? [];
+            if ($hatStarts === []) {
+                continue;
+            }
+
             $blocks = $t->blocks;
 
             $read = static function (string|int $id) use ($t, $world): mixed {
@@ -327,19 +417,8 @@ final class ScratchJudge
                 }
             };
 
-            foreach ($blocks as $b) {
-                if (! is_array($b) || empty($b['topLevel'])) {
-                    continue;
-                }
-                $opcode = $b['opcode'] ?? '';
-                $matches = $event === 'bendera'
-                    ? $opcode === 'event_whenflagclicked'
-                    : ($opcode === 'event_whenkeypressed'
-                        && in_array($b['fields']['KEY_OPTION'][0] ?? null, [self::TRIGGERS[$event] ?? null, 'any'], true));
-
-                if ($matches) {
-                    $walk(is_string($b['next'] ?? null) ? $b['next'] : null);
-                }
+            foreach ($hatStarts as $startBlockId) {
+                $walk($startBlockId);
             }
         }
 
@@ -440,11 +519,13 @@ final class ScratchTarget
     /**
      * @param  array<string, mixed>  $blocks
      * @param  array<string, mixed>  $locals
+     * @param  array<string, list<string|null>>  $hats
      * @param  array<string, mixed>  $variables
      */
     public function __construct(
         public array $blocks,
         public array $locals,
+        public readonly array $hats,
         public readonly bool $stage,
         public readonly bool $primary,
         public float $x,
@@ -459,6 +540,9 @@ final class ScratchWorld
 {
     private ?ScratchTarget $actor = null;
 
+    /** @var list<array{name: string, target: ScratchTarget, id: string|int}> */
+    private array $trackedVars = [];
+
     /**
      * @param  list<ScratchTarget>  $targets
      * @param  array<string, mixed>  $shared
@@ -470,9 +554,14 @@ final class ScratchWorld
         private readonly array $seed,
     ) {
         foreach ($targets as $t) {
-            if ($t->primary) {
+            if ($this->actor === null && $t->primary) {
                 $this->actor = $t;
-                break;
+            }
+            foreach ($t->variables as $id => $meta) {
+                $name = $meta[0] ?? '';
+                if ($name === 'skor' || $name === 'energi') {
+                    $this->trackedVars[] = ['name' => $name, 'target' => $t, 'id' => $id];
+                }
             }
         }
     }
@@ -490,14 +579,10 @@ final class ScratchWorld
             'energi' => $this->seed['energi'],
         ];
 
-        foreach ($this->targets as $t) {
-            foreach ($t->variables as $id => $meta) {
-                $name = $meta[0] ?? '';
-                if ($name === 'skor' || $name === 'energi') {
-                    $val = $t->stage ? ($this->shared[$id] ?? 0) : ($t->locals[$id] ?? 0);
-                    $result[$name] = is_numeric($val) ? (float) $val : 0.0;
-                }
-            }
+        foreach ($this->trackedVars as $ref) {
+            $t = $ref['target'];
+            $val = $t->stage ? ($this->shared[$ref['id']] ?? 0) : ($t->locals[$ref['id']] ?? 0);
+            $result[$ref['name']] = is_numeric($val) ? (float) $val : 0.0;
         }
 
         return $result;

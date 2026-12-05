@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 
 final class ArenaService
 {
+    private ?\Collator $collator = null;
+
     public function __construct(
         private readonly MissionCatalog $catalog,
         private readonly BlockGrader $grader,
@@ -35,11 +37,16 @@ final class ArenaService
             return array_map(static fn (mixed $v): bool => (bool) $v, $row->checks);
         }
 
+        $missions = $this->catalog->missions();
         $answers = is_array($row->answers) ? $row->answers : [];
+        if ($answers === []) {
+            return array_fill(0, count($missions), false);
+        }
 
         return array_map(
-            fn (array $m): bool => $this->grader->pass($m['id'], $answers[$m['id']] ?? null),
-            $this->catalog->missions(),
+            fn (array $m): bool => array_key_exists($m['id'], $answers)
+                && $this->grader->pass($m['id'], $answers[$m['id']]),
+            $missions,
         );
     }
 
@@ -143,7 +150,13 @@ final class ArenaService
         $parsed = $this->rosterParser->parse($roster);
         $codes = array_column($parsed, 'code');
 
-        $conflicts = Entry::query()->whereIn('code', $codes)->pluck('code')->all();
+        $conflicts = [];
+        foreach (array_chunk($codes, 200) as $codeChunk) {
+            $chunkConflicts = Entry::query()->whereIn('code', $codeChunk)->pluck('code')->all();
+            if ($chunkConflicts !== []) {
+                array_push($conflicts, ...$chunkConflicts);
+            }
+        }
         if ($conflicts !== []) {
             throw new ArenaException('Kode sudah terdaftar: '.implode(', ', $conflicts).'. Daftar ini belum ditambahkan.', 409);
         }
@@ -157,7 +170,11 @@ final class ArenaService
         ], $parsed);
 
         try {
-            Entry::query()->insert($rows);
+            DB::transaction(static function () use ($rows): void {
+                foreach (array_chunk($rows, 100) as $chunk) {
+                    Entry::query()->insert($chunk);
+                }
+            });
         } catch (QueryException $e) {
             $msg = $e->getMessage();
             if (($e->errorInfo[1] ?? null) === 1062 || str_contains($msg, 'Duplicate entry') || str_contains($msg, 'UNIQUE constraint')) {
@@ -188,15 +205,21 @@ final class ArenaService
     public function startParticipant(string $rawCode): array
     {
         $row = $this->findOrFail($rawCode);
+        $now = $this->nowMs();
         if ($row->started === null) {
-            Entry::query()
+            $affected = Entry::query()
                 ->where('code', $row->code)
                 ->whereNull('started')
-                ->update(['started' => $this->nowMs()]);
-            $row = $this->findOrFail($row->code);
+                ->update(['started' => $now]);
+
+            if ($affected > 0) {
+                $row->started = $now;
+            } else {
+                $row = $this->findOrFail($row->code);
+            }
         }
 
-        return $this->display($row, $this->nowMs());
+        return $this->display($row, $now);
     }
 
     /**
@@ -205,9 +228,9 @@ final class ArenaService
     public function saveBinary(string $rawCode, int $missionId, int $revision, string $bytes): array
     {
         $row = $this->findOrFail($rawCode);
-        $this->ensureActiveAttempt($row, $revision);
-
         $now = $this->nowMs();
+        $this->ensureActiveAttempt($row, $revision, $now);
+
         if ($row->finished !== null || $now >= $this->deadline($row)) {
             return $this->display($row, $now);
         }
@@ -220,7 +243,7 @@ final class ArenaService
         $result = $this->scratchJudge->assessScratch(
             $project,
             $this->grader->solution($missionId),
-            in_array($missionId, [4, 5, 8], true),
+            $this->catalog->usesTrace($missionId),
         );
 
         $disk = Storage::disk($this->diskName());
@@ -238,33 +261,36 @@ final class ArenaService
 
         $checks = $this->grades($row);
         $checks[$missionId] = $result['ok'];
+        $score = count(array_filter($checks));
 
         $affected = $this->guardedUpdate($row->code, $revision, $now, [
             'answers' => json_encode((object) $answers, JSON_UNESCAPED_UNICODE),
             'checks' => json_encode($checks),
-            'score' => count(array_filter($checks)),
+            'score' => $score,
         ]);
-
-        if ($affected > 0 && is_string($prior) && $prior !== '') {
-            try {
-                $disk->delete($prior);
-            } catch (\Throwable) {
-            }
-        }
 
         if ($affected === 0) {
             try {
                 $disk->delete($uploaded);
             } catch (\Throwable) {
             }
-            $current = $this->display($this->findOrFail($row->code), $this->nowMs());
-            if ($current['finished'] !== null) {
-                return $current;
-            }
-            throw new ArenaException('Data berubah di tab lain. Muat ulang halaman.', 409);
+
+            return $this->resolveConflict($row->code);
         }
 
-        return $this->display($this->findOrFail($row->code), $this->nowMs());
+        if (is_string($prior) && $prior !== '') {
+            try {
+                $disk->delete($prior);
+            } catch (\Throwable) {
+            }
+        }
+
+        $row->answers = $answers;
+        $row->checks = $checks;
+        $row->score = $score;
+        $row->revision = $revision + 1;
+
+        return $this->display($row, $this->nowMs());
     }
 
     /**
@@ -273,9 +299,9 @@ final class ArenaService
     public function saveProgram(string $rawCode, int $missionId, int $revision, mixed $program): array
     {
         $row = $this->findOrFail($rawCode);
-        $this->ensureActiveAttempt($row, $revision);
-
         $now = $this->nowMs();
+        $this->ensureActiveAttempt($row, $revision, $now);
+
         if ($row->finished !== null || $now >= $this->deadline($row)) {
             return $this->display($row, $now);
         }
@@ -297,22 +323,24 @@ final class ArenaService
         $answers[$missionId] = $program;
         $checks = $this->grades($row);
         $checks[$missionId] = $this->grader->pass($missionId, $program);
+        $score = count(array_filter($checks));
 
         $affected = $this->guardedUpdate($row->code, $revision, $now, [
             'answers' => json_encode((object) $answers, JSON_UNESCAPED_UNICODE),
             'checks' => json_encode($checks),
-            'score' => count(array_filter($checks)),
+            'score' => $score,
         ]);
 
         if ($affected === 0) {
-            $current = $this->display($this->findOrFail($row->code), $this->nowMs());
-            if ($current['finished'] !== null) {
-                return $current;
-            }
-            throw new ArenaException('Data berubah di tab lain. Muat ulang halaman.', 409);
+            return $this->resolveConflict($row->code);
         }
 
-        return $this->display($this->findOrFail($row->code), $this->nowMs());
+        $row->answers = $answers;
+        $row->checks = $checks;
+        $row->score = $score;
+        $row->revision = $revision + 1;
+
+        return $this->display($row, $this->nowMs());
     }
 
     /**
@@ -321,29 +349,31 @@ final class ArenaService
     public function finishParticipant(string $rawCode, int $revision): array
     {
         $row = $this->findOrFail($rawCode);
-        $this->ensureActiveAttempt($row, $revision);
-
         $now = $this->nowMs();
+        $this->ensureActiveAttempt($row, $revision, $now);
+
         if ($row->finished !== null || $now >= $this->deadline($row)) {
             return $this->display($row, $now);
         }
 
         $checks = $this->grades($row);
+        $score = count(array_filter($checks));
         $affected = $this->guardedUpdate($row->code, $revision, $now, [
             'finished' => $now,
             'checks' => json_encode($checks),
-            'score' => count(array_filter($checks)),
+            'score' => $score,
         ]);
 
         if ($affected === 0) {
-            $current = $this->display($this->findOrFail($row->code), $this->nowMs());
-            if ($current['finished'] !== null) {
-                return $current;
-            }
-            throw new ArenaException('Data berubah di tab lain. Muat ulang halaman.', 409);
+            return $this->resolveConflict($row->code);
         }
 
-        return $this->display($this->findOrFail($row->code), $this->nowMs());
+        $row->finished = $now;
+        $row->checks = $checks;
+        $row->score = $score;
+        $row->revision = $revision + 1;
+
+        return $this->display($row, $this->nowMs());
     }
 
     public function getProjectBytes(string $rawCode, int $missionId, bool $forAdmin = false): string
@@ -390,13 +420,12 @@ final class ArenaService
         return $row;
     }
 
-    private function ensureActiveAttempt(Entry $row, int $revision): void
+    private function ensureActiveAttempt(Entry $row, int $revision, int $now): void
     {
         if ($row->started === null) {
             throw new ArenaException('Mulai lomba terlebih dahulu.');
         }
 
-        $now = $this->nowMs();
         if ($row->finished !== null || $now >= $this->deadline($row)) {
             return;
         }
@@ -404,6 +433,19 @@ final class ArenaService
         if ($row->revision !== $revision) {
             throw new ArenaException('Data berubah di tab lain. Muat ulang halaman sebelum melanjutkan.', 409);
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function resolveConflict(string $code): array
+    {
+        $current = $this->display($this->findOrFail($code), $this->nowMs());
+        if ($current['finished'] !== null) {
+            return $current;
+        }
+
+        throw new ArenaException('Data berubah di tab lain. Muat ulang halaman.', 409);
     }
 
     /**
@@ -434,9 +476,12 @@ final class ArenaService
 
     private function compareIndonesian(string $a, string $b): int
     {
-        if (class_exists(\Collator::class)) {
-            $collator = new \Collator('id_ID');
-            $cmp = $collator->compare($a, $b);
+        if ($this->collator === null && class_exists(\Collator::class)) {
+            $this->collator = new \Collator('id_ID');
+        }
+
+        if ($this->collator !== null) {
+            $cmp = $this->collator->compare($a, $b);
             if ($cmp !== false) {
                 return $cmp;
             }

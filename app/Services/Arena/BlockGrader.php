@@ -23,6 +23,12 @@ final class BlockGrader
     /** @var list<int> */
     public const TEST_OFFSETS = [-8, 0, 1, 4, 5, 9, 10, 13];
 
+    /** @var array<int, array{event: string, blocks: list<array<string, mixed>>}> */
+    private array $solutions = [];
+
+    /** @var array<int, list<list<array{state: array<string, int|float>, history: list<array<string, int|float>>}>>> */
+    private array $expectedRuns = [];
+
     public function __construct(
         private readonly MissionCatalog $catalog,
     ) {}
@@ -32,6 +38,10 @@ final class BlockGrader
      */
     public function solution(int $id): array
     {
+        if (isset($this->solutions[$id])) {
+            return $this->solutions[$id];
+        }
+
         $mission = $this->catalog->find($id);
         $ref = $this->catalog->fresh($mission);
         $patch = self::FIXES[$id];
@@ -39,7 +49,7 @@ final class BlockGrader
         unset($patch['i']);
         $ref['blocks'][$index] = array_merge($ref['blocks'][$index], $patch);
 
-        return $ref;
+        return $this->solutions[$id] = $ref;
     }
 
     public function pass(int $id, mixed $program): bool
@@ -49,21 +59,20 @@ final class BlockGrader
             return false;
         }
 
-        $ref = $this->solution($id);
-        $trace = in_array($id, [4, 5, 8], true);
+        $trace = $this->catalog->usesTrace($id);
+        $expectedRuns = $this->expectedRuns($id, $mission['event']);
 
-        foreach (self::TEST_OFFSETS as $offset) {
-            $a = array_merge(MissionCatalog::INITIAL, [
+        foreach (self::TEST_OFFSETS as $offsetIdx => $offset) {
+            $b = array_merge(MissionCatalog::INITIAL, [
                 'x' => $offset,
                 'y' => -$offset,
                 'skor' => $offset,
                 'energi' => $offset,
                 'ukuran' => 97,
             ]);
-            $b = $a;
 
-            foreach (['kanan', 'atas', 'spasi', 'bendera', $mission['event'], $mission['event']] as $ev) {
-                $r = $this->catalog->simulate($ref, $a, $ev);
+            foreach (['kanan', 'atas', 'spasi', 'bendera', $mission['event'], $mission['event']] as $evIdx => $ev) {
+                $r = $expectedRuns[$offsetIdx][$evIdx];
                 $s = $this->catalog->simulate($program, $b, $ev);
                 if ($s['truncated']) {
                     return false;
@@ -74,11 +83,42 @@ final class BlockGrader
                 if ($trace && $r['history'] !== $s['history']) {
                     return false;
                 }
-                $a = $r['state'];
                 $b = $s['state'];
             }
         }
 
         return true;
+    }
+
+    /**
+     * @return list<list<array{state: array<string, int|float>, history: list<array<string, int|float>>}>>
+     */
+    private function expectedRuns(int $id, string $missionEvent): array
+    {
+        if (isset($this->expectedRuns[$id])) {
+            return $this->expectedRuns[$id];
+        }
+
+        $ref = $this->solution($id);
+        $runs = [];
+
+        foreach (self::TEST_OFFSETS as $offset) {
+            $a = array_merge(MissionCatalog::INITIAL, [
+                'x' => $offset,
+                'y' => -$offset,
+                'skor' => $offset,
+                'energi' => $offset,
+                'ukuran' => 97,
+            ]);
+            $row = [];
+            foreach (['kanan', 'atas', 'spasi', 'bendera', $missionEvent, $missionEvent] as $ev) {
+                $r = $this->catalog->simulate($ref, $a, $ev);
+                $row[] = ['state' => $r['state'], 'history' => $r['history']];
+                $a = $r['state'];
+            }
+            $runs[] = $row;
+        }
+
+        return $this->expectedRuns[$id] = $runs;
     }
 }

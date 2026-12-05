@@ -148,6 +148,78 @@ final class ArenaApiTest extends TestCase
             ->assertJsonPath('entries.1.code', 'T1C02');
     }
 
+    public function test_binary_save_replaces_prior_sb3_file_and_rejects_non_integer_headers(): void
+    {
+        $this->postJson('/api/arena', [
+            'action' => 'issue',
+            'roster' => "Siti\tBIN01",
+            'minutes' => 30,
+        ], ['x-arena-key' => 'test-admin-key'])->assertOk();
+
+        $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'BIN01'])->assertOk();
+        $revision = $started->json('revision');
+        $sb3Bytes = $this->makeValidCoinSb3();
+
+        $this->call('POST', '/api/arena', [], [], [], [
+            'CONTENT_TYPE' => 'application/x.scratch.sb3',
+            'HTTP_CONTENT_LENGTH' => (string) strlen($sb3Bytes),
+            'HTTP_X_PARTICIPANT_CODE' => 'BIN01',
+            'HTTP_X_MISSION' => '1.5',
+            'HTTP_X_REVISION' => (string) $revision,
+        ], $sb3Bytes)->assertBadRequest();
+
+        $first = $this->call('POST', '/api/arena', [], [], [], [
+            'CONTENT_TYPE' => 'application/x.scratch.sb3',
+            'HTTP_CONTENT_LENGTH' => (string) strlen($sb3Bytes),
+            'HTTP_X_PARTICIPANT_CODE' => 'BIN01',
+            'HTTP_X_MISSION' => '1',
+            'HTTP_X_REVISION' => (string) $revision,
+        ], $sb3Bytes)->assertOk();
+
+        $firstKey = $first->json('answers.1.key');
+        Storage::disk('local')->assertExists($firstKey);
+
+        $second = $this->call('POST', '/api/arena', [], [], [], [
+            'CONTENT_TYPE' => 'application/x.scratch.sb3',
+            'HTTP_CONTENT_LENGTH' => (string) strlen($sb3Bytes),
+            'HTTP_X_PARTICIPANT_CODE' => 'BIN01',
+            'HTTP_X_MISSION' => '1',
+            'HTTP_X_REVISION' => (string) $first->json('revision'),
+        ], $sb3Bytes)->assertOk();
+
+        $secondKey = $second->json('answers.1.key');
+        $this->assertNotSame($firstKey, $secondKey);
+        Storage::disk('local')->assertMissing($firstKey);
+        Storage::disk('local')->assertExists($secondKey);
+        $this->assertNull($second->json('score'));
+
+        $finished = $this->postJson('/api/arena', [
+            'action' => 'finish',
+            'code' => 'BIN01',
+            'revision' => $second->json('revision'),
+        ])->assertOk();
+        $this->assertSame(1, $finished->json('score'));
+        $this->assertDatabaseHas('entries', ['code' => 'BIN01', 'score' => 1]);
+    }
+
+    public function test_bulk_issue_over_200_participants_persists_all_entries(): void
+    {
+        $lines = [];
+        for ($i = 1; $i <= 250; $i++) {
+            $lines[] = "Peserta {$i}\tBULK{$i}";
+        }
+
+        $res = $this->postJson('/api/arena', [
+            'action' => 'issue',
+            'roster' => implode("\n", $lines),
+            'minutes' => 45,
+        ], ['x-arena-key' => 'test-admin-key'])->assertOk();
+
+        $res->assertJsonPath('added', 250);
+        $this->assertCount(250, $res->json('entries'));
+        $this->assertDatabaseCount('entries', 250);
+    }
+
     private function makeValidCoinSb3(): string
     {
         $project = [

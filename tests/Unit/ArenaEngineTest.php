@@ -131,6 +131,52 @@ final class ArenaEngineTest extends TestCase
         $reader->read('not-a-zip');
     }
 
+    public function test_scratch_judge_handles_empty_blocks_and_any_key_hat(): void
+    {
+        $emptyProject = [
+            'targets' => [
+                ['isStage' => true, 'variables' => [], 'blocks' => []],
+                ['isStage' => false, 'variables' => [], 'blocks' => []],
+            ],
+        ];
+
+        $this->assertFalse($this->judge->assessScratch($emptyProject, $this->grader->solution(0))['ok']);
+
+        $anyKeyProject = [
+            'targets' => [
+                ['isStage' => true, 'variables' => [], 'blocks' => []],
+                [
+                    'isStage' => false,
+                    'variables' => [],
+                    'x' => 0,
+                    'y' => 0,
+                    'size' => 100,
+                    'direction' => 90,
+                    'blocks' => [
+                        'b1' => [
+                            'opcode' => 'event_whenkeypressed',
+                            'next' => 'b2',
+                            'topLevel' => true,
+                            'inputs' => [],
+                            'fields' => ['KEY_OPTION' => ['right arrow', null]],
+                        ],
+                        'b2' => [
+                            'opcode' => 'motion_changexby',
+                            'next' => null,
+                            'topLevel' => false,
+                            'inputs' => ['DX' => [1, [4, '10']]],
+                            'fields' => [],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $this->assertTrue($this->judge->assessScratch($anyKeyProject, $this->grader->solution(0))['ok']);
+        $this->assertTrue($this->catalog->usesTrace(4));
+        $this->assertFalse($this->catalog->usesTrace(0));
+    }
+
     /**
      * @param  array{event: string, blocks: list<array<string, mixed>>}  $p
      * @return array<string, mixed>

@@ -18,11 +18,21 @@ final class MissionCatalog
         'ukuran' => 100,
     ];
 
+    /** @var list<int> */
+    private const TRACE_MISSIONS = [4, 5, 8];
+
+    /** @var list<array<string, mixed>>|null */
+    private ?array $cachedMissions = null;
+
     /**
      * @return list<array<string, mixed>>
      */
     public function missions(): array
     {
+        if ($this->cachedMissions !== null) {
+            return $this->cachedMissions;
+        }
+
         $change = static fn (string $axis, int $n): array => ['kind' => 'change', 'value' => $axis, 'n' => $n];
         $set = static fn (string $axis, int $n): array => ['kind' => 'set', 'value' => $axis, 'n' => $n];
         $repeat = static fn (int $n): array => ['kind' => 'repeat', 'n' => $n];
@@ -56,7 +66,12 @@ final class MissionCatalog
             ];
         }
 
-        return $result;
+        return $this->cachedMissions = $result;
+    }
+
+    public function usesTrace(int $id): bool
+    {
+        return in_array($id, self::TRACE_MISSIONS, true);
     }
 
     public function find(int $id): ?array

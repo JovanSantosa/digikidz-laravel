@@ -1,5 +1,4 @@
 import {useEffect,useRef,useState} from "react";
-import {useLanguage} from "./arena-language";
 import {BlockStudio} from "./block-studio";
 import {Download,RotateCcw} from "lucide-react";
 import {buildProjectFile,compile} from "../lib/export-scratch.mjs";
@@ -45,10 +44,9 @@ const editorDocument = (locale,notice) => `<!doctype html>
 <body><div id="scratch-root"></div><div id="notice" role="status">${notice}</div>
 <script src="/scratch-editor/connect.js"></script></body></html>`;
 
-function NativeStudio({mission,program,code,status,edit,controller,onReady,locked,onRetry,onLight}){
- const {locale,choose,t}=useLanguage();
- const host=useRef(null),initial=useRef({mission,program,code});
- const callbacks=useRef(null);callbacks.current={edit,onReady,locale,choose,t};
+function NativeStudio({mission,program,code,status,edit,controller,onReady,locked,onRetry,onLight,scratchLocale,onScratchLocaleChange}){
+ const host=useRef(null),initial=useRef({mission,program,code,scratchLocale});
+ const callbacks=useRef(null);callbacks.current={edit,onReady,onScratchLocaleChange};
  const [problem,setProblem]=useState(""),[downloadProblem,setDownloadProblem]=useState("");
  const [phase,setPhase]=useState("Mengunduh komponen Scratch…"),[ready,setReady]=useState(false);
 
@@ -76,7 +74,7 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
     api=event.detail;
     const bytes=await loadProject(project.mission,project.program,project.code);
     if(!active)return;
-    await api.mount(bytes,project.mission.title,callbacks.current.locale,value=>{if(active)callbacks.current.choose(value)});
+    await api.mount(bytes,project.mission.title,project.scratchLocale,value=>{if(active)callbacks.current.onScratchLocaleChange(value)});
     if(!active)return;
     clearTimeout(timer);
     controller.current=api;
@@ -90,7 +88,8 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
   iframe.addEventListener("scratch-edited",changed);
   callbacks.current.onReady(false);
   timer=setTimeout(()=>fail("Unduhan editor belum selesai. Tekan Coba lagi atau buka editor ringan jika tersedia."),90000);
-  iframe.srcdoc=editorDocument(callbacks.current.locale,callbacks.current.t("Mengunduh komponen Scratch…"));
+  const initialNotice=project.scratchLocale==="en"?"Downloading Scratch…":"Mengunduh komponen Scratch…";
+  iframe.srcdoc=editorDocument(project.scratchLocale,initialNotice);
   host.current.appendChild(iframe);
   return ()=>{
    active=false;clearTimeout(timer);
@@ -107,13 +106,13 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
   try{await downloadProject(controller.current.snapshot(),mission.title);}
   catch{setDownloadProblem("Proyek belum bisa diunduh. Silakan ulangi.");}
  }
- return <section className="native-studio"><div className="native-toolbar"><strong>{t("Editor Scratch 3")}</strong><span aria-live="polite">{t(ready?status:problem?"Editor belum siap":phase)}</span>
- <button type="button" onClick={download} disabled={!ready||locked}><Download size={16}/> {t("Unduh .sb3")}</button></div>
- {downloadProblem&&<p role="alert">{t(downloadProblem)}</p>}
- {!ready&&<div className="native-options">{problem&&<><span role="alert">{t(problem)}</span><button onClick={onRetry}><RotateCcw size={14}/> {t("Coba lagi")}</button></>}
- {initial.current.program?.format!=="sb3"&&<button onClick={onLight}>{t("Gunakan editor ringan")}</button>}</div>}
+ return <section className="native-studio"><div className="native-toolbar"><strong>Editor Scratch 3</strong><span aria-live="polite">{ready?status:problem?"Editor belum siap":phase}</span>
+ <button type="button" onClick={download} disabled={!ready||locked}><Download size={16}/> Unduh .sb3</button></div>
+ {downloadProblem&&<p role="alert">{downloadProblem}</p>}
+ {!ready&&<div className="native-options">{problem&&<><span role="alert">{problem}</span><button type="button" onClick={onRetry}><RotateCcw size={14}/> Coba lagi</button></>}
+ {initial.current.program?.format!=="sb3"&&<button type="button" onClick={onLight}>Gunakan editor ringan</button>}</div>}
  <div ref={host} className="native-scroll" inert={locked || undefined} aria-hidden={locked || undefined} style={locked?{opacity:0}:undefined}/>
- <small className="native-credit">Scratch Foundation · <a href="/scratch-editor/SOURCE.txt" target="_blank" rel="noreferrer">{t("Sumber editor")}</a> · <a href="/scratch-editor/LICENSE" target="_blank" rel="noreferrer">{t("Lisensi")}</a></small></section>;
+ <small className="native-credit">Scratch Foundation · <a href="/scratch-editor/SOURCE.txt" target="_blank" rel="noreferrer">Sumber editor</a> · <a href="/scratch-editor/LICENSE" target="_blank" rel="noreferrer">Lisensi</a></small></section>;
 }
 
 export function ScratchStudio(props){

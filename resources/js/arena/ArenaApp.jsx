@@ -33,7 +33,7 @@ function readScratchLocale(){
  try{const saved=localStorage.getItem(scratchLanguageKey);return saved||"id";}catch{return "id";}
 }
 const scrollTop=()=>window.scrollTo({top:0,behavior:"instant"});
-function Brand(){return <span className="brand"><span className="brandPill"><img src="/art/brand/logo.webp" alt="DIGIKIDZ" className="brandLogo"/></span><span className="brandArenaTag">Debug Arena</span></span>}
+function Brand(){return <span className="brand"><img src="/art/brand/logo-white.webp" alt="DIGIKIDZ" className="brandLogo"/><span className="brandArenaTag">Debug Arena</span></span>}
 function Header({screen,home,guide,admin}){return <header><div className="navWrap"><button type="button" className="brandBtn" onClick={home} aria-label="DIGIKIDZ Beranda"><Brand/></button><nav><button type="button" className={screen!=="admin"?"active":""} onClick={home}><Gamepad2/>Arena</button><button type="button" onClick={guide}><BookOpen/>Panduan</button></nav><button type="button" className={"adminBtn "+(screen==="admin"?"chosen":"")} onClick={admin}><Shield/>Panitia</button></div></header>}
 function Footer(){return <footer><Brand/><span>Scratch Debugging Challenge · Since 2001</span></footer>}
 function RaceClock({deadline,offsetRef}){
@@ -204,10 +204,30 @@ export default function App(){
    </div>
   </div>
   <div className="heroStage" aria-hidden="true">
+   <div className="heroScratchBg">
+    <div className="scratchMockStack scratchMockA">
+     <span className="smBlock smHat">ketika ⚑ diklik</span>
+     <span className="smBlock smControl">ulangi <b>4</b></span>
+     <span className="smBlock smMotion">ubah x sebesar <b>10</b></span>
+     <span className="smBlock smVar">ubah skor <b>+5</b></span>
+    </div>
+    <div className="scratchMockStack scratchMockB">
+     <span className="smBlock smLooks">atur ukuran <b>100%</b></span>
+     <span className="smBlock smOp">skor &gt; <b>9</b></span>
+     <span className="smBlock smMotion">ubah y sebesar <b>20</b></span>
+    </div>
+   </div>
+   <span className="heroOrbit heroOrbitA"/>
+   <span className="heroOrbit heroOrbitB"/>
+   <img src="/art/brand/planet-kuning.webp" alt="" className="heroPlanet"/>
+   <img src="/art/brand/satelit.webp" alt="" className="heroSatelit"/>
+   <img src="/art/brand/kibo-star.webp" alt="" className="heroKibo"/>
    <img src="/art/brand/star.webp" alt="" className="heroStar heroStarA"/>
    <img src="/art/brand/star.webp" alt="" className="heroStar heroStarB"/>
+   <img src="/art/brand/jeno-planet.webp" alt="" className="heroMascotJeno"/>
    <img src="/art/brand/digi-rocket.webp" alt="" className="heroMascotRocket"/>
    <img src="/art/brand/tobi.webp" alt="" className="heroMascotTobi"/>
+   <img src="/art/brand/puzzle.webp" alt="" className="heroPuzzle"/>
   </div>
  </section>
  </main>}

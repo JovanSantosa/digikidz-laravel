@@ -29,3 +29,5 @@ jobs:
             php artisan route:cache
             chmod -R ug+rwX storage bootstrap/cache
             chown -R www-data:www-data /var/www/digikidz-laravel
+            # opcache.validate_timestamps=0 di FPM: tanpa reload, PHP lama terus jalan setelah deploy
+            sudo systemctl reload php8.3-fpm

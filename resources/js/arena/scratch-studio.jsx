@@ -46,8 +46,8 @@ const editorDocument = (locale,notice) => `<!doctype html>
 <body><div id="scratch-root"></div><div id="notice" role="status">${notice}</div>
 <script src="/scratch-editor/connect.js"></script></body></html>`;
 
-function NativeStudio({mission,program,code,status,edit,controller,onReady,locked,onRetry,onLight,scratchLocale,onScratchLocaleChange}){
- const host=useRef(null),initial=useRef({mission,program,code,scratchLocale});
+function NativeStudio({bytes,mission,program,code,status,edit,controller,onReady,locked,onRetry,onLight,scratchLocale,onScratchLocaleChange}){
+ const host=useRef(null),initial=useRef({mission,program,code,scratchLocale,bytes});
  const callbacks=useRef(null);callbacks.current={edit,onReady,onScratchLocaleChange};
  const [problem,setProblem]=useState(""),[downloadProblem,setDownloadProblem]=useState("");
  const [phase,setPhase]=useState("Mengunduh komponen Scratch…"),[ready,setReady]=useState(false);
@@ -55,7 +55,7 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
  useEffect(()=>{
   const iframe=document.createElement("iframe");
   const project=initial.current;
-  let active=true,loading=false,api,timer;
+  let active=true,loading=false,api,timer,modalWatch;
   iframe.title="Editor Scratch — "+project.mission.title;
   iframe.allowFullscreen=true;
   const changed=()=>{if(active && api)callbacks.current.edit(api);};
@@ -66,6 +66,20 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
    iframe.remove();
    setProblem(message);
   }
+  // Scratch confirmation dialogs (e.g. delete sprite) open near the bottom of the frame; bring them into view.
+  function keepModalVisible(){
+   const doc=iframe.contentDocument;
+   if(!doc?.body)return;
+   modalWatch=new MutationObserver(()=>{
+    const dialog=doc.querySelector(".ReactModal__Content");
+    if(!dialog)return;
+    const room=iframe.contentWindow.innerHeight-dialog.offsetHeight-12,top=parseFloat(dialog.style.top);
+    if(top>room&&room>0)dialog.style.top=Math.max(8,room)+"px";
+    const win=window,bottom=iframe.getBoundingClientRect().top+dialog.getBoundingClientRect().bottom,overflow=bottom-win.innerHeight+24;
+    if(overflow>0)win.scrollBy({top:overflow,behavior:"smooth"});
+   });
+   modalWatch.observe(doc.body,{childList:true,subtree:true});
+  }
   async function connected(event){
    if(!active || loading)return;
    loading=true;
@@ -74,13 +88,14 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
    setPhase("Membuka blok misi…");
    try{
     api=event.detail;
-    const bytes=await loadProject(project.mission,project.program,project.code);
+    const bytes=project.bytes?project.bytes.slice().buffer:await loadProject(project.mission,project.program,project.code);
     if(!active)return;
     await api.mount(bytes,project.mission.title,project.scratchLocale,value=>{if(active)callbacks.current.onScratchLocaleChange(value)});
     if(!active)return;
     clearTimeout(timer);
     controller.current=api;
     setReady(true);callbacks.current.onReady(true);
+    keepModalVisible();
    }catch{fail("Proyek misi gagal dibuka di Scratch. Silakan coba lagi.");}
   }
   const bootError=e=>fail(e.detail);
@@ -94,7 +109,7 @@ function NativeStudio({mission,program,code,status,edit,controller,onReady,locke
   iframe.srcdoc=editorDocument(project.scratchLocale,initialNotice);
   host.current.appendChild(iframe);
   return ()=>{
-   active=false;clearTimeout(timer);
+   active=false;clearTimeout(timer);modalWatch?.disconnect();
    iframe.removeEventListener("scratch-connected",connected);
    iframe.removeEventListener("scratch-failed",bootError);
    iframe.removeEventListener("scratch-edited",changed);

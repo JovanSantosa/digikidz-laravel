@@ -79,3 +79,60 @@ dialog{background:transparent;color:var(--ink);border:0;padding:0;width:min(480p
 .tour-dots span.on{background:var(--lime)}
 .tour-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .tour-next-btn{margin-left:auto}
+.fileTrack{display:grid;gap:18px;margin:18px 0}
+.fileSteps{margin:0;padding-left:22px;display:grid;gap:8px;color:#d6d3e2;line-height:1.55}
+.fileSteps b{color:var(--lime)}
+.fileStep{border-top:1px solid #3a3a46;padding-top:18px;display:grid;gap:10px}
+.fileStatus{display:flex;align-items:center;gap:8px;color:var(--muted);margin:0}
+.fileStatus svg{color:var(--lime);flex-shrink:0}
+.heroScratchBg{animation:heroBackdropIn .45s ease both}
+@keyframes heroBackdropIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.heroTrackRow{margin-top:18px}
+.heroTrackRow+.scratchLangRow{margin-top:12px}
+.heroConstructBg{background:radial-gradient(circle at 55% 50%,rgba(249,115,22,.14),transparent 65%),linear-gradient(rgba(196,181,253,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(196,181,253,.06) 1px,transparent 1px);background-size:100% 100%,28px 28px,28px 28px}
+.heroRobloxBg{background:radial-gradient(circle at 55% 50%,rgba(239,68,68,.13),transparent 65%),linear-gradient(rgba(196,181,253,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(196,181,253,.06) 1px,transparent 1px);background-size:100% 100%,28px 28px,28px 28px}
+.cmSheet{gap:5px;opacity:.5}
+.cmRow{display:inline-flex;align-items:stretch;border-radius:7px;overflow:hidden;font:700 11.5px/1.2 BROmny,Inter,sans-serif;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.28)}
+.cmRow b{background:rgba(255,255,255,.92);color:#1f2336;padding:0 6px;border-radius:99px;font-size:10.5px;font-weight:800;margin:0 1px}
+.cmCond{background:#2f4a78;color:#e5eeff;padding:7px 11px;border-left:4px solid #4c97ff}
+.cmAct{background:#4b3320;color:#ffe9d4;padding:7px 11px;border-left:1px solid rgba(255,255,255,.14)}
+.cmSub{margin-left:18px}
+.rmCode{gap:0;opacity:.5;background:#1b1d29;border:1px solid rgba(255,255,255,.12);border-radius:9px;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.32);padding-bottom:8px}
+.rmCode code{display:block;padding:2px 14px;font:600 11.5px/1.5 ui-monospace,'Courier New',monospace;color:#d4d4e4;white-space:pre}
+.rmCode em{font-style:normal;color:#ff7b9c}
+.rmCode u{text-decoration:none;color:#7ec8ff}
+.rmCode var{font-style:normal;color:#ffc87a}
+.rmCode s{text-decoration:none;color:#fff;background:rgba(239,68,68,.55);border-radius:4px;padding:0 4px}
+.rmBar{display:flex;align-items:center;gap:5px;align-self:stretch;padding:6px 10px;margin-bottom:6px;background:#2a2c3d;color:#aeb0c8;font:700 10.5px/1 ui-monospace,monospace}
+.rmBar i{width:7px;height:7px;border-radius:50%;background:#ef4444}
+.rmBar i:nth-child(2){background:#facc15}
+.rmBar i:nth-child(3){background:#4ade80;margin-right:6px}
+@media(prefers-reduced-motion:reduce){.heroScratchBg{animation:none}}
+.heroConstructBg .scratchMockA,.heroRobloxBg .scratchMockA{top:12px;left:104px;transform:rotate(-4deg) scale(.92);transform-origin:top left}
+.heroConstructBg .scratchMockB,.heroRobloxBg .scratchMockB{bottom:14px;right:84px;transform:rotate(3deg) scale(.92);transform-origin:bottom right}
+.cmSheet,.rmCode{opacity:.62}
+@media(max-width:900px){.heroConstructBg .scratchMockA,.heroRobloxBg .scratchMockA{left:70px}.heroConstructBg .scratchMockB,.heroRobloxBg .scratchMockB{right:56px}}
+@media(max-width:650px){.heroConstructBg .scratchMockA,.heroRobloxBg .scratchMockA{left:44px;top:6px;transform:rotate(-4deg) scale(.7)}.heroConstructBg .scratchMockB,.heroRobloxBg .scratchMockB{right:30px;bottom:6px;transform:rotate(3deg) scale(.7)}}
+.heroTrackRow .languageChoices button{white-space:nowrap}@media(max-width:650px){.heroTrackRow .languageChoices button{padding:6px 8px;font-size:.82rem}}
+
+.studioLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,380px);gap:16px;align-items:start;margin-top:12px}
+.studioMain{min-width:0}
+.studioAside{position:sticky;top:84px;max-height:calc(100dvh - 100px);overflow:auto}
+.studioAside .brief{margin:0}
+@media(max-width:1100px){.studioLayout{grid-template-columns:1fr}.studioAside{position:static;max-height:none;order:-1}}
+
+.fileActions{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.adminViewer{position:fixed;inset:0;z-index:200;background:#0e0b1a;overflow:auto;padding:14px 18px}
+.adminViewerBar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.adminViewer>.muted{margin-bottom:10px;font-size:14px}
+.adminViewer .native-scroll iframe{height:calc(100dvh - 150px);min-height:520px}
+.adminViewer .studioAside{top:8px;max-height:calc(100dvh - 130px)}
+
+.heroCollapse{display:grid;grid-template-rows:1fr;transition:grid-template-rows .35s ease,opacity .3s ease;opacity:1}
+.heroCollapse>div{min-height:0;overflow:hidden}
+.heroCollapse.off{opacity:0;pointer-events:none}
+.hero .heroCollapse .scratchLangRow{margin-top:12px;padding-bottom:2px}
+.hero .actions .trial{transition:opacity .3s ease,max-width .35s ease,padding .35s ease,margin .35s ease,border-width .35s;max-width:240px;overflow:hidden;white-space:nowrap}
+.hero .actions .trial.off{opacity:0;max-width:0;padding-left:0;padding-right:0;margin-left:-12px;border-width:0;pointer-events:none}
+.heroCopy>p{transition:opacity .25s ease}
+.heroCopy>p{min-height:calc(3*1.55em)}

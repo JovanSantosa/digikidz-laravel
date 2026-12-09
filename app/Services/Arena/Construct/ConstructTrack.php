@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Services\Arena\Construct;
 
 use App\Exceptions\ArenaException;
-use App\Services\Arena\FileTrack;
+use App\Services\Arena\BundleFileTrack;
 use App\Services\Arena\Track;
 
-final class ConstructTrack implements FileTrack
+/**
+ * Track Construct 3: satu proyek .c3p berisi 10 layout misi, dinilai sekaligus lewat mesin tiruan.
+ */
+final class ConstructTrack implements BundleFileTrack
 {
     public function __construct(
         private readonly ConstructMissions $missions,
+        private readonly ConstructMap $map,
         private readonly ConstructProject $project,
         private readonly ConstructJudge $judge,
     ) {}
@@ -28,7 +32,7 @@ final class ConstructTrack implements FileTrack
 
     public function missionCount(): int
     {
-        return count($this->missions->all());
+        return $this->missions->count();
     }
 
     public function publicMissions(): array
@@ -43,24 +47,37 @@ final class ConstructTrack implements FileTrack
 
     public function starter(int $missionId): string
     {
-        $mission = $this->requireMission($missionId);
+        return $missionId === -1 ? $this->practiceStarter() : $this->bundleStarter();
+    }
 
-        return $this->project->build($mission['starter'], 'DIGIKIDZ - '.$mission['title']);
+    public function bundleStarter(): string
+    {
+        return $this->map->competition('starter');
+    }
+
+    public function practiceStarter(): string
+    {
+        return $this->map->practice('starter');
+    }
+
+    public function solution(): string
+    {
+        return $this->map->competition('solution');
     }
 
     public function assess(string $bytes, int $missionId): array
     {
-        $mission = $this->requireMission($missionId);
+        if ($missionId === -1) {
+            return $this->judge->judgePractice($this->project->read($bytes));
+        }
 
-        return $this->judge->assess($this->project->readEventSheets($bytes), $mission['scenarios']);
+        return $this->assessBundle($bytes)[$missionId]
+            ?? throw new ArenaException('Misi tidak ditemukan.', 404);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function requireMission(int $missionId): array
+    public function assessBundle(string $bytes): array
     {
-        return $this->missions->find($missionId) ?? throw new ArenaException('Misi tidak ditemukan.', 404);
+        return $this->judge->judgeAll($this->project->read($bytes));
     }
 
     /**
@@ -69,6 +86,6 @@ final class ConstructTrack implements FileTrack
      */
     private function publicView(array $mission): array
     {
-        return array_intersect_key($mission, array_flip(['id', 'title', 'titleEn', 'topic', 'level', 'goal', 'goalEn']));
+        return array_intersect_key($mission, array_flip(['id', 'title', 'titleEn', 'topic', 'level', 'goal', 'goalEn', 'hint']));
     }
 }

@@ -9,12 +9,16 @@ const guides = {
     tool: "Construct 3",
     open: "Pilih menu Project ▸ Open ▸ Open local, lalu pilih berkas yang baru diunduh.",
     save: "Setelah bug diperbaiki, simpan sebagai berkas tunggal .c3p (menu Project ▸ Save ▸ Download a copy), lalu unggah di sini.",
-    target: "Perbaiki event sheet-nya. Jangan mengganti nama variabel atau event sheet.",
+    walk: "Ada 10 layout misi (Misi 01 sampai Misi 10), dari mudah ke sulit. Baca tujuan tiap misi di halaman ini.",
+    noun: "Layout misi",
+    target: "Buka tiap layout \"Misi 01\" sampai \"Misi 10\": periksa event sheet-nya, properti objek, dan perilaku (Behaviors) seperti Car, Solid, Jump-thru, Scroll To, Bullet. Jangan mengganti nama layout, objek, variabel, atau event sheet.",
   },
   rbxl: {
     tool: "Roblox Studio",
     open: "Pilih File ▸ Open from File, lalu pilih berkas peta yang baru diunduh.",
     save: "Setelah bug diperbaiki, simpan dengan Ctrl+S (File ▸ Save to File As, format .rbxl), lalu unggah berkas yang sama di sini.",
+    walk: "Jalan dari area Start menyusuri jalan. Ada 10 rumah, dari mudah ke sulit. Baca papan di tiap rumah.",
+    noun: "Rumah misi",
     target: "Cari Script di Explorer, perbaiki bug-nya, dan periksa juga Properties objek. Jangan mengganti nama Model rumah, objek, maupun Script.",
   },
 };
@@ -156,7 +160,7 @@ export default function FileTrackArena({ entry, clock, onEntry, onFinish, onLeav
         <div className="workPanel fileTrack">
           <ol className="fileSteps">
             <li><b>Unduh</b> peta lomba, lalu buka di {guide.tool}. {guide.open}</li>
-            <li><b>Jalan</b> dari area Start menyusuri jalan. Ada 10 rumah, dari mudah ke sulit. Baca papan di tiap rumah. {guide.target}</li>
+            <li><b>Jelajahi</b> misinya. {guide.walk} {guide.target}</li>
             <li><b>Unggah</b> berkas yang sama. {guide.save} Kamu boleh mengunggah berkali-kali; yang terakhir dinilai untuk semua misi.</li>
           </ol>
           <div className="actions">
@@ -168,7 +172,7 @@ export default function FileTrackArena({ entry, clock, onEntry, onFinish, onLeav
               <><FileCheck2 size={16} /> Terunggah pukul {new Date(last.at).toLocaleTimeString("id-ID")}. Hasil benar atau salah tampil setelah lomba selesai.</>
             ) : "Belum ada peta yang diunggah."}
           </p>
-          {missing.length > 0 && <p className="notice">Rumah misi {missing.map(i => pad(i + 1)).join(", ")} tidak ditemukan di petamu. Jangan hapus atau ganti nama Model rumah.</p>}
+          {missing.length > 0 && <p className="notice">{guide.noun} {missing.map(i => pad(i + 1)).join(", ")} tidak ditemukan di berkasmu. Jangan hapus atau ganti nama bagian misi.</p>}
         </div>
         <div className="missionList">
           {missions.map((m, i) => (
@@ -213,7 +217,7 @@ export default function FileTrackArena({ entry, clock, onEntry, onFinish, onLeav
         </div>
         <div className="workPanel fileTrack">
           <ol className="fileSteps">
-            <li><b>Unduh</b> {bundle ? "satu peta lomba berisi 10 rumah misi" : "berkas awal tiap misi"} dari halaman ini.</li>
+            <li><b>Unduh</b> {bundle ? "satu berkas lomba berisi 10 misi" : "berkas awal tiap misi"} dari halaman ini.</li>
             <li><b>Buka</b> berkasnya di {guide.tool}. {guide.open}</li>
             <li><b>Perbaiki bug</b> sampai sesuai target misi. {guide.target}</li>
             <li><b>Unggah</b> hasilnya di sini. {guide.save}</li>

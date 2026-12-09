@@ -6,6 +6,7 @@ import { missions } from "../lib/missions.mjs";
 import { defaultMinutes, parseRoster } from "../lib/roster.mjs";
 import { Modal, api, duration, pad } from "./widgets";
 
+const rosterExample = ["Nama peserta	Kode peserta", "Urian	T1C01", "Vania	T1C02"].join(String.fromCharCode(10));
 const entryStatus = r => r.timedOut ? "Waktu habis" : r.finished ? "Selesai" : r.started ? "Berjalan" : "Belum mulai";
 const isFileTrack = r => Boolean(r?.track) && r.track !== "scratch";
 const safeFileName = text => String(text || "").trim().replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "berkas";
@@ -49,6 +50,7 @@ export default function AdminPanel({ exit }) {
   const [dlErr, setDlErr] = useState("");
   const [track, setTrack] = useState("scratch");
   const [tracks, setTracks] = useState({});
+  const [filter, setFilter] = useState("all");
 
   const isBundle = r => isFileTrack(r) && tracks[r.track]?.bundle === true;
   const rowExt = r => (isFileTrack(r) ? tracks[r.track]?.extension || "bin" : "sb3");
@@ -102,6 +104,24 @@ export default function AdminPanel({ exit }) {
       });
       if (!response.ok) throw Error("Kunci jawaban gagal diunduh.");
       triggerBlobDownload(await response.blob(), `kunci-jawaban-${trackId}.${tracks[trackId]?.extension || "bin"}`);
+    } catch (e) {
+      setDlErr(e.message);
+    } finally {
+      setDlBusy(false);
+    }
+  }
+
+  async function downloadScratchKey() {
+    setDlBusy(true);
+    setDlErr("");
+    try {
+      const [{ buildProjectFile }, { solution }] = await Promise.all([import("../lib/export-scratch.mjs"), import("../lib/grade.mjs")]);
+      const files = {};
+      for (const m of missions) {
+        const blob = await buildProjectFile(m, solution(m.id));
+        files[`Misi-${pad(m.id + 1)}-${safeFileName(m.title)}.sb3`] = new Uint8Array(await blob.arrayBuffer());
+      }
+      triggerBlobDownload(new Blob([zipSync(files)], { type: "application/zip" }), "kunci-jawaban-scratch.zip");
     } catch (e) {
       setDlErr(e.message);
     } finally {
@@ -164,12 +184,12 @@ export default function AdminPanel({ exit }) {
 
   function csv() {
     const esc = v => '"' + String(v ?? "").replace(/^[=+@\-]/, "'$&").replaceAll('"', '""') + '"';
-    const mixed = rows.some(isFileTrack);
-    const width = Math.max(missions.length, ...rows.map(rowTotal));
+    const mixed = shown.some(isFileTrack);
+    const width = Math.max(missions.length, ...shown.map(rowTotal));
     const data = mixed
       ? [
           ["Nama", "Kode", "Track", "Status", "Benar", "Batas (menit)", "Durasi", ...Array.from({ length: width }, (_, i) => "Misi " + (i + 1))],
-          ...rows.map(r => [
+          ...shown.map(r => [
             r.name,
             r.code,
             trackLabel(r),
@@ -182,7 +202,7 @@ export default function AdminPanel({ exit }) {
         ]
       : [
           ["Nama", "Kode", "Status", "Benar", "Batas (menit)", "Durasi", ...missions.map(m => m.title)],
-          ...rows.map(r => [
+          ...shown.map(r => [
             r.name,
             r.code,
             entryStatus(r),
@@ -195,7 +215,25 @@ export default function AdminPanel({ exit }) {
     triggerBlobDownload(new Blob(["\ufeff" + data.map(row => row.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }), "hasil-debug-arena.csv");
   }
 
-  const hasAnySb3 = Boolean(rows?.some(r => rowFiles(r).length));
+  const rowTrack = r => r.track || "scratch";
+  const shown = rows ? (filter === "all" ? rows : rows.filter(r => rowTrack(r) === filter)) : [];
+  const hasAnySb3 = shown.some(r => rowFiles(r).length);
+  const trackChoices = [
+    { id: "scratch", label: "Scratch", blurb: missions.length + " misi · editor blok langsung di web", dot: "#fb923c" },
+    ...Object.entries(tracks).map(([id, t]) => ({
+      id,
+      label: t.label,
+      blurb: t.bundle ? t.missions.length + " misi dalam satu peta · unggah ." + t.extension : t.missions.length + " misi · unggah ." + t.extension,
+      dot: id === "roblox" ? "#ef4444" : "#4aa3ff",
+    })),
+  ];
+  const countOf = id => (rows || []).filter(r => id === "all" || rowTrack(r) === id).length;
+  const chosen = trackChoices.find(t => t.id === track) || trackChoices[0];
+  let rosterCount = 0;
+  let rosterError = "";
+  if (roster.trim()) {
+    try { rosterCount = parseRoster(roster).length; } catch (e) { rosterError = e.message; }
+  }
 
   return (
     <div className="content">
@@ -211,38 +249,68 @@ export default function AdminPanel({ exit }) {
       ) : (
         <>
           <div className="adminSummary">
-            {[["Terdaftar", rows.length], ["Sedang lomba", rows.filter(r => r.started && !r.finished).length], ["Selesai", rows.filter(r => r.finished).length]].map(([l, n]) => (
+            {[["Terdaftar", shown.length], ["Sedang lomba", shown.filter(r => r.started && !r.finished).length], ["Selesai", shown.filter(r => r.finished).length]].map(([l, n]) => (
               <div key={l}><strong>{n}</strong><span>{l}</span></div>
             ))}
           </div>
-          <form className="workPanel" onSubmit={e => { e.preventDefault(); load(true); }}>
+          <form className="workPanel registerForm" onSubmit={e => { e.preventDefault(); load(true); }}>
             <h3>Daftarkan peserta sekaligus</h3>
-            <p>Salin dua kolom dari Excel atau Google Sheets. Letakkan nama di kolom pertama dan kode pilihan panitia di kolom kedua.</p>
-            <label>Nama dan kode peserta<textarea rows="5" value={roster} onChange={e => setRoster(e.target.value)} required placeholder={"Nama peserta\tKode peserta\nUrian\tT1C01\nVania\tT1C02"} /></label>
-            <small>Bisa juga diketik satu peserta per baris, misalnya Urian;T1C01. Setiap kode harus unik.</small>
-            <label className="limitInput">Track lomba untuk daftar ini<select value={track} onChange={e => setTrack(e.target.value)}><option value="scratch">Scratch</option>{Object.entries(tracks).map(([id, t]) => <option key={id} value={id}>{t.label}</option>)}</select></label>
-            <label className="limitInput">Batas waktu untuk daftar ini (menit)<input type="number" required min="1" max="1440" step="1" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
-            <button disabled={busy || !roster.trim()} className="primary"><Plus />Daftarkan peserta</button>
+            <p>Salin dua kolom dari Excel atau Google Sheets: nama di kolom pertama, kode pilihan panitia di kolom kedua.</p>
+            <div className="registerGrid">
+              <div className="registerRoster">
+                <label>Nama dan kode peserta<textarea rows="8" value={roster} onChange={e => setRoster(e.target.value)} required placeholder={rosterExample} /></label>
+                <small className={rosterError ? "rosterHint bad" : "rosterHint"} aria-live="polite">
+                  {rosterError || (rosterCount ? rosterCount + " peserta siap didaftarkan." : "Bisa juga diketik satu peserta per baris, misalnya Urian;T1C01. Setiap kode harus unik.")}
+                </small>
+              </div>
+              <div className="registerSide">
+                <div role="radiogroup" aria-label="Track lomba">
+                  <span className="fieldLabel">Track lomba</span>
+                  <div className="trackCards">
+                    {trackChoices.map(t => (
+                      <button type="button" role="radio" aria-checked={track === t.id} key={t.id} className="trackCard" onClick={() => setTrack(t.id)}>
+                        <i style={{ background: t.dot }} aria-hidden="true" />
+                        <span><b>{t.label}</b><small>{t.blurb}</small></span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="fieldLabel">Batas waktu (menit)</span>
+                  <div className="minutesRow">
+                    {[15, 30, 45, 60, 90].map(m => <button type="button" key={m} aria-pressed={Number(minutes) === m} onClick={() => setMinutes(String(m))}>{m}</button>)}
+                    <input type="number" aria-label="Batas waktu dalam menit" required min="1" max="1440" step="1" value={minutes} onChange={e => setMinutes(e.target.value)} />
+                  </div>
+                </div>
+                <button disabled={busy || !roster.trim() || Boolean(rosterError)} className="primary"><Plus />{rosterCount ? "Daftarkan " + rosterCount + " peserta ke " + chosen.label : "Daftarkan peserta"}</button>
+              </div>
+            </div>
           </form>
           <div className="workPanel">
             <div className="sectionLine">
               <h3>Rekap peserta</h3>
               <div className="actions">
                 <button type="button" className="secondary" onClick={() => load()} disabled={busy || dlBusy}><RefreshCw />Perbarui</button>
+                <button type="button" className="secondary" disabled={dlBusy} onClick={downloadScratchKey}><Download />Kunci jawaban Scratch</button>
                 {Object.entries(tracks).filter(([, t]) => t.bundle).map(([id, t]) => <button type="button" key={id} className="secondary" disabled={dlBusy} onClick={() => downloadSolution(id)}><Download />Kunci jawaban {t.label}</button>)}
-                <button type="button" className="secondary" disabled={!rows.length || dlBusy} onClick={csv}><Download />Unduh CSV</button>
-                <button type="button" className="secondary" disabled={!hasAnySb3 || busy || dlBusy} onClick={() => downloadZip(rows.filter(r => rowFiles(r).length), "semua-berkas-debug-arena.zip")}><Download />{dlBusy && !selected ? "Mengunduh…" : "Unduh semua berkas (.zip)"}</button>
+                <button type="button" className="secondary" disabled={!shown.length || dlBusy} onClick={csv}><Download />Unduh CSV</button>
+                <button type="button" className="secondary" disabled={!hasAnySb3 || busy || dlBusy} onClick={() => downloadZip(shown.filter(r => rowFiles(r).length), filter === "all" ? "semua-berkas-debug-arena.zip" : "berkas-" + safeFileName(filter) + ".zip")}><Download />{dlBusy && !selected ? "Mengunduh…" : "Unduh semua berkas (.zip)"}</button>
               </div>
             </div>
+            <div className="trackFilter" role="group" aria-label="Filter track">
+              {[{ id: "all", label: "Semua" }, ...trackChoices].map(t => (
+                <button type="button" key={t.id} aria-pressed={filter === t.id} onClick={() => setFilter(t.id)}>{t.label}<span>{countOf(t.id)}</span></button>
+              ))}
+            </div>
             <p className="muted">Diurutkan berdasarkan jumlah benar, lalu waktu tercepat. Diperbarui pukul {new Date(updated).toLocaleTimeString("id-ID")}.</p>
-            {rows.length === 0 ? <p>Belum ada peserta. Buat kode di atas untuk memulai.</p> : (
+            {shown.length === 0 ? <p>{rows.length === 0 ? "Belum ada peserta. Buat kode di atas untuk memulai." : "Belum ada peserta di track ini."}</p> : (
               <div className="tableScroll">
                 <table>
                   <thead>
                     <tr>{["Peserta", "Track", "Kode masuk", "Status", "Benar", "Batas", "Waktu pengerjaan", "Misi belum benar", "Berkas"].map(s => <th key={s}>{s}</th>)}</tr>
                   </thead>
                   <tbody>
-                    {rows.map(r => (
+                    {shown.map(r => (
                       <tr key={r.code}>
                         <td>{r.name}</td>
                         <td>{trackLabel(r)}</td>

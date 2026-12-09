@@ -53,7 +53,7 @@ function RaceClock({deadline,offsetRef}){
 }
 const heroTracks=[
  {id:"scratch",label:"Scratch",tag:"SCRATCH DEBUGGING CHALLENGE",copy:"Temukan bug, perbaiki blok Scratch, dan tuntaskan 10 misi coding di arena resmi DIGIKIDZ."},
- {id:"construct",label:"Construct 3",tag:"CONSTRUCT 3 DEBUGGING CHALLENGE",copy:"Temukan bug di event sheet Construct 3, perbaiki logikanya, dan tuntaskan 10 rumah misi dalam satu peta di arena resmi DIGIKIDZ."},
+ {id:"construct",label:"Construct 3",tag:"CONSTRUCT 3 DEBUGGING CHALLENGE",copy:"Temukan bug di event sheet dan perilaku objek Construct 3, perbaiki, dan tuntaskan 10 misi layout dalam satu proyek di arena resmi DIGIKIDZ."},
  {id:"roblox",label:"Roblox Studio",tag:"ROBLOX STUDIO DEBUGGING CHALLENGE",copy:"Temukan bug di script Luau Roblox Studio, perbaiki kodenya, dan tuntaskan 10 rumah misi dalam satu peta di arena resmi DIGIKIDZ."}
 ];
 function HeroTrackPicker({value,onChange}){

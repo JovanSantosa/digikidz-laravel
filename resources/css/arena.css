@@ -136,3 +136,28 @@ dialog{background:transparent;color:var(--ink);border:0;padding:0;width:min(480p
 .hero .actions .trial.off{opacity:0;max-width:0;padding-left:0;padding-right:0;margin-left:-12px;border-width:0;pointer-events:none}
 .heroCopy>p{transition:opacity .25s ease}
 .heroCopy>p{min-height:calc(3*1.55em)}
+
+/* Panel panitia: filter track dan form pendaftaran */
+.trackFilter{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}
+.trackFilter button{display:inline-flex;align-items:center;gap:8px;background:#221c3b;border:1px solid #41356d;border-radius:999px;color:#d6cff0;padding:7px 8px 7px 15px;font-weight:650;font-size:14px}
+.trackFilter button span{background:#0000004d;border-radius:999px;padding:1px 9px;font-size:12px;min-width:24px;text-align:center}
+.trackFilter button[aria-pressed=true]{background:linear-gradient(180deg,#fb923c 0%,#f97316 100%);border-color:#fdba74;color:#fff}
+.registerGrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:26px;align-items:start;margin-top:14px}
+.registerRoster label{margin-top:0}
+.registerRoster textarea{min-height:230px;font:14px/1.6 ui-monospace,Consolas,monospace}
+.rosterHint{margin-top:10px;color:#b8b3c4}
+.rosterHint.bad{color:#ffb4b8}
+.registerSide{display:flex;flex-direction:column;gap:20px}
+.fieldLabel{display:block;font-weight:650;margin-bottom:8px}
+.trackCards{display:grid;gap:8px}
+.trackCard{display:flex;align-items:center;gap:13px;text-align:left;background:#221c3b;border:1px solid #41356d;border-radius:10px;padding:11px 14px;color:#d6cff0;width:100%}
+.trackCard i{flex-shrink:0;width:12px;height:12px;border-radius:50%}
+.trackCard b{display:block;color:#fff}
+.trackCard small{display:block;margin-top:2px;color:#b8b3c4}
+.trackCard[aria-checked=true]{background:#2c2236;border-color:#fb923c;box-shadow:0 0 0 1px #fb923c inset}
+.minutesRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.minutesRow button{background:#221c3b;border:1px solid #41356d;border-radius:8px;min-width:46px;min-height:40px;color:#d6cff0;font-weight:650}
+.minutesRow button[aria-pressed=true]{background:linear-gradient(180deg,#fb923c 0%,#f97316 100%);border-color:#fdba74;color:#fff}
+.minutesRow input{width:6rem;margin:0;min-height:40px;padding:6px 10px;background:#111218;border:1px solid #474750;border-radius:8px;color:var(--ink)}
+.registerSide .primary{width:100%;justify-content:center}
+@media(max-width:820px){.registerGrid{grid-template-columns:1fr}}

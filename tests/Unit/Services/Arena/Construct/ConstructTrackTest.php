@@ -7,202 +7,212 @@ namespace Tests\Unit\Services\Arena\Construct;
 use App\Exceptions\ArenaException;
 use App\Services\Arena\Construct\ConstructEvents as E;
 use App\Services\Arena\Construct\ConstructJudge;
+use App\Services\Arena\Construct\ConstructMap;
 use App\Services\Arena\Construct\ConstructMissions;
 use App\Services\Arena\Construct\ConstructProject;
 use App\Services\Arena\Construct\ConstructTrack;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 use ZipArchive;
 
 final class ConstructTrackTest extends TestCase
 {
-    private ConstructMissions $missions;
-
-    private ConstructProject $project;
+    private ConstructMap $map;
 
     private ConstructTrack $track;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->missions = new ConstructMissions;
-        $this->project = new ConstructProject;
-        $this->track = new ConstructTrack($this->missions, $this->project, new ConstructJudge);
+        $project = new ConstructProject;
+        $this->map = new ConstructMap($project);
+        $missions = new ConstructMissions;
+        $this->track = new ConstructTrack($missions, $this->map, $project, new ConstructJudge($missions));
+    }
+
+    public function test_starter_fails_every_mission_and_the_solution_passes_every_mission(): void
+    {
+        $starter = $this->track->assessBundle($this->map->competition('starter'));
+        $solution = $this->track->assessBundle($this->map->competition('solution'));
+
+        $this->assertCount(10, $starter);
+        $this->assertSame(array_fill(0, 10, false), array_column($starter, 'ok'));
+        $this->assertSame(array_fill(0, 10, true), array_column($solution, 'ok'));
+        foreach ($starter as $result) {
+            $this->assertNotSame('', $result['note'] ?? '');
+        }
+    }
+
+    public function test_practice_starter_fails_and_practice_solution_passes(): void
+    {
+        $this->assertFalse($this->track->assess($this->track->practiceStarter(), -1)['ok']);
+        $this->assertTrue($this->track->assess($this->map->practice('solution'), -1)['ok']);
+    }
+
+    public function test_assess_returns_the_requested_mission_from_the_bundle(): void
+    {
+        $solution = $this->map->competition('solution');
+
+        $this->assertTrue($this->track->assess($solution, 4)['ok']);
+        $this->assertFalse($this->track->assess($this->map->competition('starter'), 4)['ok']);
+    }
+
+    public function test_exposes_ten_missions_without_answer_keys(): void
+    {
+        $this->assertSame(10, $this->track->missionCount());
+        $this->assertSame('c3p', $this->track->extension());
+        foreach ($this->track->publicMissions() as $mission) {
+            $this->assertSame(['id', 'title', 'titleEn', 'topic', 'level', 'goal', 'goalEn', 'hint'], array_keys($mission));
+        }
+        $this->assertSame(-1, $this->track->practiceMission()['id']);
+    }
+
+    public function test_project_contains_layouts_sprites_and_backgrounds_for_every_mission(): void
+    {
+        $zip = $this->openZip($this->map->competition('solution'));
+        $this->assertNotFalse($zip->locateName('project.c3proj'));
+        for ($i = 1; $i <= 10; $i++) {
+            $name = sprintf('Misi %02d', $i);
+            $this->assertNotFalse($zip->locateName("layouts/{$name}.json"), $name);
+            $this->assertNotFalse($zip->locateName(sprintf('eventSheets/Misi%02d.json', $i)));
+            $layout = json_decode((string) $zip->getFromName("layouts/{$name}.json"), true);
+            $this->assertSame(['Latar', 'Main'], array_column($layout['layers'], 'name'));
+            $this->assertNotEmpty($layout['layers'][0]['instances']);
+            $this->assertNotEmpty($layout['layers'][1]['instances']);
+        }
+        $this->assertNotFalse($zip->locateName('images/digi1-animation 1-000.png'));
+        $this->assertNotFalse($zip->locateName('images/latarrumput.png'));
+        $zip->close();
+    }
+
+    public function test_a_different_valid_fix_is_accepted(): void
+    {
+        $steering = [
+            E::block([E::keyDown(E::KEY_UP)], [E::action('simulate-control', 'Mobil3', ['control' => 'up']) + ['behaviorType' => 'Car']]),
+            E::block([E::keyDown(E::KEY_RIGHT)], [E::action('simulate-control', 'Mobil3', ['control' => 'right']) + ['behaviorType' => 'Car']]),
+        ];
+        $bytes = $this->mutate($this->map->competition('starter'), function (array &$files) use ($steering): void {
+            $files['eventSheets/Misi03.json'] = E::sheet('Misi03', $steering);
+        });
+        $this->assertTrue($this->track->assess($bytes, 2)['ok']);
+
+        $faster = $this->mutate($this->map->competition('solution'), function (array &$files): void {
+            $files['eventSheets/Misi02.json'] = str_replace('+ 4', '+ 6', str_replace('- 4', '- 6', $files['eventSheets/Misi02.json']));
+        });
+        $this->assertTrue($this->track->assess($faster, 1)['ok']);
+    }
+
+    public function test_a_fix_that_only_looks_right_is_still_rejected(): void
+    {
+        $bytes = $this->mutate($this->map->competition('solution'), function (array &$files): void {
+            $files['eventSheets/Misi01.json'] = str_replace('"Koin1"', '"Digi1"', $files['eventSheets/Misi01.json']);
+        });
+
+        $results = $this->track->assessBundle($bytes);
+        $this->assertFalse($results[0]['ok']);
+        $this->assertTrue($results[1]['ok']);
+    }
+
+    public function test_a_missing_layout_fails_only_that_mission(): void
+    {
+        $bytes = $this->mutate($this->map->competition('solution'), function (array &$files): void {
+            unset($files['layouts/Misi 05.json']);
+        });
+
+        $results = $this->track->assessBundle($bytes);
+        $this->assertFalse($results[4]['ok']);
+        $this->assertStringContainsString('Misi 05', $results[4]['note']);
+        $this->assertTrue($results[3]['ok']);
+        $this->assertTrue($results[5]['ok']);
+    }
+
+    public function test_an_endless_loop_is_stopped_with_a_note(): void
+    {
+        $bytes = $this->mutate($this->map->competition('solution'), function (array &$files): void {
+            $files['eventSheets/Misi01.json'] = E::sheet('Misi01', [
+                E::variable('SkorKoin', 0),
+                E::block([E::onCollision('Digi1', 'Koin1')], [E::action('destroy', 'Koin1')]),
+                E::block([E::everyTick()], array_fill(0, 3, E::action('create-object', 'System', ['object-to-create' => 'Koin1', 'layer' => '"Main"', 'x' => '1', 'y' => '1']))),
+            ]);
+        });
+
+        $result = $this->track->assess($bytes, 0);
+        $this->assertFalse($result['ok']);
+    }
+
+    public function test_rejects_files_that_are_not_construct_projects(): void
+    {
+        $this->expectException(ArenaException::class);
+        $this->track->assessBundle('bukan zip');
+    }
+
+    public function test_rejects_a_zip_without_a_project_file(): void
+    {
+        $this->expectException(ArenaException::class);
+        $this->track->assessBundle($this->zipOf(['halo.txt' => 'x']));
+    }
+
+    public function test_uses_the_course_event_vocabulary(): void
+    {
+        $sheet = json_decode((string) $this->openZip($this->map->competition('solution'))->getFromName('eventSheets/Misi10.json'), true);
+        $ids = [];
+        array_walk_recursive($sheet, static function ($value, $key) use (&$ids): void {
+            if ($key === 'id') {
+                $ids[$value] = true;
+            }
+        });
+        foreach (['on-collision-with-another-object', 'spawn-another-object', 'set-angle-toward-position', 'is-outside-layout', 'destroy'] as $id) {
+            $this->assertArrayHasKey($id, $ids);
+        }
     }
 
     /**
-     * @return array<string, array{int}>
+     * @param  callable(array<string, string|array<string, mixed>>): void  $change
      */
-    public static function missionIds(): array
+    private function mutate(string $bytes, callable $change): string
     {
-        return [
-            'practice' => [-1],
-            'mission 1' => [0],
-            'mission 2' => [1],
-            'mission 3' => [2],
-            'mission 4' => [3],
-            'mission 5' => [4],
-        ];
+        $zip = $this->openZip($bytes);
+        $files = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+            $files[$name] = (string) $zip->getFromIndex($i);
+        }
+        $zip->close();
+        $change($files);
+        foreach ($files as $name => $content) {
+            if (is_array($content)) {
+                $files[$name] = (string) json_encode($content);
+            }
+        }
+
+        return $this->zipOf($files);
     }
 
-    #[DataProvider('missionIds')]
-    public function test_starter_project_fails_and_reference_solution_passes(int $id): void
+    /**
+     * @param  array<string, string>  $files
+     */
+    private function zipOf(array $files): string
     {
-        $mission = $this->missions->find($id);
-
-        $starter = $this->track->assess($this->track->starter($id), $id);
-        $solution = $this->track->assess($this->project->build($mission['solution'], 'solusi'), $id);
-
-        $this->assertSame(['ok' => false], $starter);
-        $this->assertSame(['ok' => true], $solution);
-    }
-
-    public function test_exposes_five_missions_without_answer_keys(): void
-    {
-        $missions = $this->track->publicMissions();
-
-        $this->assertCount(5, $missions);
-        $this->assertSame(['id', 'title', 'titleEn', 'topic', 'level', 'goal', 'goalEn'], array_keys($missions[0]));
-        $this->assertSame(5, $this->track->missionCount());
-    }
-
-    public function test_hardcoding_the_final_value_is_rejected(): void
-    {
-        $hardcoded = E::sheet('Event sheet 1', [
-            E::variable('skor', 0),
-            E::block([E::onKey(E::KEY_SPACE)], [E::set('skor', 15)]),
-        ]);
-
-        $result = $this->track->assess($this->project->build($hardcoded, 'curang'), 0);
-
-        $this->assertSame(['ok' => false], $result);
-    }
-
-    public function test_alternative_solution_using_expressions_passes(): void
-    {
-        $alternative = E::sheet('Event sheet 1', [
-            E::variable('jarak', 0),
-            E::block([E::onKey(E::KEY_RIGHT), $this->repeatExpression('2 + 3')], [E::add('jarak', 1 + 2)]),
-        ]);
-
-        $result = $this->track->assess($this->project->build($alternative, 'alternatif'), 3);
-
-        $this->assertSame(['ok' => true], $result);
-    }
-
-    public function test_disabled_event_is_ignored(): void
-    {
-        $solution = $this->missions->find(0)['solution'];
-        $solution['events'][1]['disabled'] = true;
-
-        $result = $this->track->assess($this->project->build($solution, 'nonaktif'), 0);
-
-        $this->assertSame(['ok' => false], $result);
-    }
-
-    public function test_unsupported_condition_fails_with_a_note_naming_it(): void
-    {
-        $sheet = E::sheet('Event sheet 1', [
-            E::variable('skor', 0),
-            E::block([['id' => 'trigger-once-while-true', 'objectClass' => 'System'], E::onKey(E::KEY_SPACE)], [E::add('skor', 5)]),
-            E::block([E::onKey(E::KEY_SPACE), ['id' => 'pick-nth', 'objectClass' => 'System']], [E::add('skor', 5)]),
-        ]);
-
-        $result = (new ConstructJudge)->assess([$sheet], [['keys' => [32], 'expect' => ['skor' => 5]]]);
-
-        $this->assertSame(['ok' => false, 'note' => 'Penilai belum mendukung kondisi: trigger-once-while-true, pick-nth.'], $result);
-    }
-
-    public function test_else_event_runs_only_when_the_previous_event_did_not(): void
-    {
-        $sheet = E::sheet('Event sheet 1', [
-            E::variable('x', 0),
-            E::block([E::onKey(E::KEY_SPACE)], [], [
-                E::block([E::compare('x', E::LESS, 1)], [E::set('x', 10)]),
-                E::block([['id' => 'else', 'objectClass' => 'System']], [E::set('x', 99)]),
-            ]),
-        ]);
-        $judge = new ConstructJudge;
-
-        $this->assertSame(['x' => 10], $judge->run([$sheet], [32]));
-        $this->assertSame(['x' => 99], $judge->run([$sheet], [32, 32]));
-    }
-
-    public function test_runaway_repeat_is_stopped_instead_of_hanging(): void
-    {
-        $sheet = E::sheet('Event sheet 1', [
-            E::variable('x', 0),
-            E::block([E::onStart(), E::repeat(5000)], [E::add('x', 1)], [E::block([E::repeat(5000)], [E::add('x', 1)])]),
-        ]);
-
-        $result = (new ConstructJudge)->assess([$sheet], [['keys' => [], 'expect' => ['x' => 1]]]);
-
-        $this->assertSame(['ok' => false], $result);
-    }
-
-    public function test_rejects_a_file_that_is_not_a_zip_archive(): void
-    {
-        $this->expectException(ArenaException::class);
-        $this->expectExceptionMessage('Berkas .c3p tidak valid.');
-
-        $this->track->assess('bukan zip', 0);
-    }
-
-    public function test_rejects_an_archive_without_the_project_index(): void
-    {
-        $path = tempnam(sys_get_temp_dir(), 'c3p_test_');
+        $path = tempnam(sys_get_temp_dir(), 'c3t_');
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('readme.txt', 'kosong');
+        foreach ($files as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
         $zip->close();
         $bytes = (string) file_get_contents($path);
         unlink($path);
 
-        $this->expectException(ArenaException::class);
-        $this->expectExceptionMessage('Berkas proyek Construct tidak lengkap.');
-
-        $this->track->assess($bytes, 0);
+        return $bytes;
     }
 
-    public function test_reports_missing_event_sheet_for_a_project_without_any(): void
+    private function openZip(string $bytes): ZipArchive
     {
-        $sheetless = $this->project->build(E::sheet('Event sheet 1', []), 'kosong');
-
-        $result = $this->track->assess($this->withoutEventSheets($sheetless), 0);
-
-        $this->assertSame(['ok' => false, 'note' => 'Event sheet tidak ditemukan di proyek ini.'], $result);
-    }
-
-    public function test_rejects_unknown_mission(): void
-    {
-        $this->expectException(ArenaException::class);
-        $this->expectExceptionMessage('Misi tidak ditemukan.');
-
-        $this->track->starter(9);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function repeatExpression(string $count): array
-    {
-        $condition = E::repeat(1);
-        $condition['parameters']['count'] = $count;
-
-        return $condition;
-    }
-
-    private function withoutEventSheets(string $bytes): string
-    {
-        $path = tempnam(sys_get_temp_dir(), 'c3p_test_');
+        $path = tempnam(sys_get_temp_dir(), 'c3t_');
         file_put_contents($path, $bytes);
         $zip = new ZipArchive;
         $zip->open($path);
-        $zip->deleteName('eventSheets/Event sheet 1.json');
-        $zip->close();
-        $result = (string) file_get_contents($path);
-        unlink($path);
+        register_shutdown_function(static fn () => @unlink($path));
 
-        return $result;
+        return $zip;
     }
 }

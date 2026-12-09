@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Services\Arena\Construct\ConstructMissions;
-use App\Services\Arena\Construct\ConstructProject;
+use App\Services\Arena\Construct\ConstructMap;
 use App\Services\Arena\Roblox\LuauRunner;
 use App\Services\Arena\Roblox\RobloxMap;
 use App\Services\Arena\Roblox\RobloxMissions;
@@ -33,7 +32,7 @@ final class ArenaFileTrackApiTest extends TestCase
         $this->postJson('/api/arena', ['action' => 'issue', 'roster' => "Ani\tCON01", 'minutes' => 30, 'track' => 'construct'], self::ADMIN)
             ->assertOk()
             ->assertJsonPath('entries.0.track', 'construct')
-            ->assertJsonPath('entries.0.missionCount', 5)
+            ->assertJsonPath('entries.0.missionCount', 10)
             ->assertJsonPath('tracks.construct.extension', 'c3p');
 
         $this->postJson('/api/arena', ['action' => 'issue', 'roster' => "Budi\tSCR01", 'minutes' => 30], self::ADMIN)
@@ -54,7 +53,7 @@ final class ArenaFileTrackApiTest extends TestCase
         // Latihan boleh diunduh dan dinilai sebelum lomba dimulai, tanpa disimpan.
         $practiceStarter = $this->postJson('/api/arena', ['action' => 'starter', 'code' => 'CON01', 'id' => -1])->assertOk();
         $this->assertStringStartsWith('PK', $practiceStarter->getContent());
-        $this->upload('CON01', -1, null, $this->solutionBytes(-1))->assertOk()->assertJsonPath('ok', true);
+        $this->upload('CON01', -1, null, app(ConstructMap::class)->practice('solution'))->assertOk()->assertJsonPath('ok', true);
         $this->upload('CON01', -1, null, $practiceStarter->getContent())->assertOk()->assertJsonPath('ok', false);
         $this->assertSame([], Storage::disk('local')->allFiles());
 
@@ -65,16 +64,17 @@ final class ArenaFileTrackApiTest extends TestCase
 
         $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'CON01'])->assertOk();
         $started->assertJsonPath('trackInfo.extension', 'c3p');
-        $this->assertCount(5, $started->json('trackInfo.missions'));
+        $started->assertJsonPath('trackInfo.bundle', true);
+        $this->assertCount(10, $started->json('trackInfo.missions'));
         $this->assertArrayNotHasKey('solution', $started->json('trackInfo.missions.0'));
 
         $this->postJson('/api/arena', ['action' => 'starter', 'code' => 'CON01', 'id' => 0])->assertOk();
 
-        $wrong = $this->upload('CON01', 0, $started->json('revision'), $practiceStarter->getContent())->assertOk();
+        $wrong = $this->upload('CON01', 0, $started->json('revision'), $this->postJson('/api/arena', ['action' => 'starter', 'code' => 'CON01', 'id' => 0])->getContent())->assertOk();
         $firstKey = $wrong->json('answers.0.key');
         Storage::disk('local')->assertExists($firstKey);
 
-        $right = $this->upload('CON01', 0, $wrong->json('revision'), $this->solutionBytes(0))->assertOk();
+        $right = $this->upload('CON01', 0, $wrong->json('revision'), $this->solutionBytes())->assertOk();
         $secondKey = $right->json('answers.0.key');
         $this->assertNotSame($firstKey, $secondKey);
         Storage::disk('local')->assertMissing($firstKey);
@@ -82,9 +82,9 @@ final class ArenaFileTrackApiTest extends TestCase
         $this->assertNull($right->json('score'));
 
         $finished = $this->postJson('/api/arena', ['action' => 'finish', 'code' => 'CON01', 'revision' => $right->json('revision')])->assertOk();
-        $this->assertSame(1, $finished->json('score'));
-        $this->assertSame([true, false, false, false, false], $finished->json('checks'));
-        $this->assertDatabaseHas('entries', ['code' => 'CON01', 'score' => 1, 'track' => 'construct']);
+        $this->assertSame(10, $finished->json('score'));
+        $this->assertSame(array_fill(0, 10, true), $finished->json('checks'));
+        $this->assertDatabaseHas('entries', ['code' => 'CON01', 'score' => 10, 'track' => 'construct']);
     }
 
     public function test_upload_validates_mission_revision_and_file_content(): void
@@ -93,8 +93,8 @@ final class ArenaFileTrackApiTest extends TestCase
         $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'CON02'])->assertOk();
         $revision = $started->json('revision');
 
-        $this->upload('CON02', 7, $revision, $this->solutionBytes(0))->assertStatus(400)->assertJsonPath('error', 'Misi tidak valid.');
-        $this->upload('CON02', 0, null, $this->solutionBytes(0))->assertStatus(409);
+        $this->upload('CON02', 12, $revision, $this->solutionBytes())->assertStatus(400)->assertJsonPath('error', 'Misi tidak valid.');
+        $this->upload('CON02', 0, null, $this->solutionBytes())->assertStatus(409);
         $this->upload('CON02', 0, $revision, 'bukan zip')->assertStatus(400)->assertJsonPath('error', 'Berkas .c3p tidak valid. Pastikan kamu menyimpannya sebagai proyek tunggal (.c3p).');
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
@@ -105,7 +105,7 @@ final class ArenaFileTrackApiTest extends TestCase
         $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'CON03'])->assertOk();
         $finished = $this->postJson('/api/arena', ['action' => 'finish', 'code' => 'CON03', 'revision' => $started->json('revision')])->assertOk();
 
-        $late = $this->upload('CON03', 0, $finished->json('revision'), $this->solutionBytes(0))->assertOk();
+        $late = $this->upload('CON03', 0, $finished->json('revision'), $this->solutionBytes())->assertOk();
 
         $this->assertSame(0, $late->json('score'));
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -122,7 +122,7 @@ final class ArenaFileTrackApiTest extends TestCase
             ->assertStatus(409)
             ->assertJsonPath('error', 'Peserta ini mengikuti track lomba lain.');
 
-        $this->upload('SCR04', 0, $scrRevision, $this->solutionBytes(0))
+        $this->upload('SCR04', 0, $scrRevision, $this->solutionBytes())
             ->assertStatus(409)
             ->assertJsonPath('error', 'Peserta ini tidak mengikuti track unggah berkas.');
         $this->postJson('/api/arena', ['action' => 'starter', 'code' => 'SCR04', 'id' => -1])->assertStatus(409);
@@ -142,14 +142,14 @@ final class ArenaFileTrackApiTest extends TestCase
     {
         $this->issue('CON06', 'construct');
         $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'CON06'])->assertOk();
-        $bytes = $this->solutionBytes(2);
-        $this->upload('CON06', 2, $started->json('revision'), $bytes)->assertOk();
+        $bytes = $this->solutionBytes();
+        $this->upload('CON06', 0, $started->json('revision'), $bytes)->assertOk();
 
         $this->postJson('/api/arena', ['action' => 'list'], self::ADMIN)
             ->assertOk()
-            ->assertJsonPath('entries.0.uploadMissions', [2]);
+            ->assertJsonPath('entries.0.uploadMissions', [0]);
 
-        $download = $this->postJson('/api/arena', ['action' => 'download', 'code' => 'CON06', 'id' => 2], self::ADMIN)->assertOk();
+        $download = $this->postJson('/api/arena', ['action' => 'download', 'code' => 'CON06', 'id' => 0], self::ADMIN)->assertOk();
         $this->assertSame($bytes, $download->getContent());
         $this->assertStringContainsString('application/octet-stream', (string) $download->headers->get('Content-Type'));
     }
@@ -210,9 +210,9 @@ final class ArenaFileTrackApiTest extends TestCase
         $this->postJson('/api/arena', ['action' => 'issue', 'roster' => "Peserta\t{$code}", 'minutes' => 30, 'track' => $track], self::ADMIN)->assertOk();
     }
 
-    private function solutionBytes(int $missionId): string
+    private function solutionBytes(): string
     {
-        return (new ConstructProject)->build((new ConstructMissions)->find($missionId)['solution'], 'solusi');
+        return app(ConstructMap::class)->competition('solution');
     }
 
     private function upload(string $code, int $missionId, ?int $revision, string $bytes): TestResponse

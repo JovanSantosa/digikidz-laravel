@@ -4,163 +4,98 @@ declare(strict_types=1);
 
 namespace App\Services\Arena\Construct;
 
-use App\Services\Arena\Construct\ConstructEvents as E;
-
 /**
- * Lima misi debugging Construct 3. Semuanya hanya memakai variabel global, kondisi
- * System dan Keyboard, jadi proyek awalnya kecil dan muat di edisi gratis.
+ * Sepuluh misi debugging Construct 3 (dari mudah ke sulit) plus satu misi latihan. Materinya mengikuti
+ * delapan pekan kelas: game koin, Cars, Pinball, DigiJump, dan Cannon. Semua misi ada dalam SATU proyek
+ * (satu layout per misi); ConstructMap membangunnya dan ConstructJudge menilainya dengan mesin tiruan.
  */
 final class ConstructMissions
 {
-    private const SHEET = 'Event sheet 1';
+    /**
+     * @var list<array<string, string>>
+     */
+    private const META = [
+        [
+            'title' => 'Koin untuk Digi', 'titleEn' => 'Coins for Digi', 'topic' => 'Tabrakan dan skor', 'level' => 'Mudah', 'layout' => 'Misi 01',
+            'goal' => 'Digi harus bisa mengambil koin! Saat Digi menabrak Koin: koinnya hilang, Digi tetap ada, dan skor (variabel SkorKoin) bertambah 10 lalu tampil di teks. Sekarang yang hilang malah Digi.',
+            'goalEn' => 'Digi must collect coins! When Digi hits a Koin: the coin disappears, Digi stays, and the score (variable SkorKoin) goes up by 10 and shows in the text. Right now Digi disappears instead.',
+            'hint' => 'Layout "Misi 01" / event sheet "Misi01"',
+        ],
+        [
+            'title' => 'Jalan dengan Panah', 'titleEn' => 'Walk with arrows', 'topic' => 'Keyboard dan posisi', 'level' => 'Mudah', 'layout' => 'Misi 02',
+            'goal' => 'Tobi harus bergerak sesuai tombol panah: kanan ke kanan, kiri ke kiri, atas naik, bawah turun. Sekarang ada arah yang terbalik. (Boleh pakai event atau perilaku 8 Direction, asal Tobi mau berjalan.)',
+            'goalEn' => 'Tobi must follow the arrow keys: right goes right, left goes left, up goes up, down goes down. Right now some direction is reversed. (You may use events or the 8 Direction behavior, as long as Tobi walks.)',
+            'hint' => 'Layout "Misi 02" / event sheet "Misi02"',
+        ],
+        [
+            'title' => 'Mobil Mogok', 'titleEn' => 'Broken-down car', 'topic' => 'Perilaku Car', 'level' => 'Mudah', 'layout' => 'Misi 03',
+            'goal' => 'Mobil harus bisa dikendarai! Tekan panah atas: mobil maju. Tekan panah kanan sambil maju: mobil berbelok. Sekarang mobilnya diam saja. Periksa perilaku Car-nya.',
+            'goalEn' => 'The car must be drivable! Press Up: it drives forward. Press Right while moving: it turns. Right now it just sits there. Check its Car behavior.',
+            'hint' => 'Layout "Misi 03" / objek Mobil / perilaku Car',
+        ],
+        [
+            'title' => 'Tembok Jalan', 'titleEn' => 'Road wall', 'topic' => 'Perilaku Solid', 'level' => 'Mudah', 'layout' => 'Misi 04',
+            'goal' => 'Mobil tidak boleh menembus tembok di ujung jalan! Kendarai mobil terus maju: mobil harus berhenti di depan tembok. Sekarang mobilnya menembus tembok seperti hantu.',
+            'goalEn' => 'The car must not drive through the wall at the end of the road! Keep driving: it must stop in front of the wall. Right now it passes through like a ghost.',
+            'hint' => 'Layout "Misi 04" / objek TembokJalan',
+        ],
+        [
+            'title' => 'Bola Jatuh', 'titleEn' => 'Falling ball', 'topic' => 'Nyawa dan layout', 'level' => 'Sedang', 'layout' => 'Misi 05',
+            'goal' => 'Pinball: kalau bola jatuh keluar layout, nyawa (variabel Nyawa, awalnya 3) berkurang 1 dan bola kembali ke atas. Sekarang nyawanya malah bertambah.',
+            'goalEn' => 'Pinball: when the ball falls out of the layout, lives (variable Nyawa, starts at 3) go down by 1 and the ball goes back to the top. Right now lives go UP.',
+            'hint' => 'Layout "Misi 05" / event sheet "Misi05"',
+        ],
+        [
+            'title' => 'Bumper Pinball', 'titleEn' => 'Pinball bumper', 'topic' => 'Tabrakan antar objek', 'level' => 'Sedang', 'layout' => 'Misi 06',
+            'goal' => 'Bola yang menabrak Bumper harus memberi 100 poin (variabel SkorBumper). Menabrak dinding tidak memberi poin. Sekarang kondisinya memakai objek yang salah.',
+            'goalEn' => 'A ball hitting a Bumper must give 100 points (variable SkorBumper). Hitting the wall gives nothing. Right now the condition uses the wrong object.',
+            'hint' => 'Layout "Misi 06" / event sheet "Misi06"',
+        ],
+        [
+            'title' => 'Papan Tembus Atas', 'titleEn' => 'One-way platform', 'topic' => 'Platform dan Jump-thru', 'level' => 'Sedang', 'layout' => 'Misi 07',
+            'goal' => 'Digi berdiri di atas papan melayang. Papan itu harus bisa diinjak dari atas (perilaku Jump-thru) supaya Digi tidak jatuh menembusnya. Lantai di bawah tetap harus kokoh.',
+            'goalEn' => 'Digi stands on a floating board. The board must be walkable from above (Jump-thru behavior) so Digi does not fall through. The ground below must stay solid.',
+            'hint' => 'Layout "Misi 07" / objek Papan',
+        ],
+        [
+            'title' => 'Kamera Ikut Digi', 'titleEn' => 'Camera follows Digi', 'topic' => 'Perilaku Scroll To', 'level' => 'Sedang', 'layout' => 'Misi 08',
+            'goal' => 'Levelnya panjang. Saat Digi berlari ke kanan, layar (kamera) harus ikut bergerak mengikuti Digi. Sekarang layarnya diam dan Digi keluar dari layar.',
+            'goalEn' => 'The level is long. When Digi runs right, the screen (camera) must follow. Right now the screen stays still and Digi runs off it.',
+            'hint' => 'Layout "Misi 08" / objek Digi',
+        ],
+        [
+            'title' => 'Meriam Menembak', 'titleEn' => 'Cannon fire', 'topic' => 'Mouse, sudut, spawn', 'level' => 'Sulit', 'layout' => 'Misi 09',
+            'goal' => 'Meriam harus menghadap ke arah mouse. Saat layar diklik, sebuah Peluru muncul dari ujung meriam (image point 1) dan melesat ke arah mouse. Sekarang meriamnya menghadap ke arah yang salah.',
+            'goalEn' => 'The cannon must face the mouse. When you click, a Peluru appears at the cannon muzzle (image point 1) and flies toward the mouse. Right now the cannon faces the wrong way.',
+            'hint' => 'Layout "Misi 09" / event sheet "Misi09"',
+        ],
+        [
+            'title' => 'Tembak Sasaran', 'titleEn' => 'Hit the target', 'topic' => 'Destroy dan membersihkan', 'level' => 'Sulit', 'layout' => 'Misi 10',
+            'goal' => 'Peluru yang kena Sasaran: Sasaran dan Peluru sama-sama hilang dan SkorSasaran bertambah 1. Peluru yang meleset sampai keluar layout juga harus dihapus supaya game tidak berat.',
+            'goalEn' => 'A Peluru that hits the Sasaran: both disappear and SkorSasaran goes up by 1. A Peluru that misses and leaves the layout must also be removed so the game does not slow down.',
+            'hint' => 'Layout "Misi 10" / event sheet "Misi10"',
+        ],
+    ];
 
-    /** @var list<array<string, mixed>>|null */
-    private ?array $cachedMissions = null;
-
-    /** @var array<string, mixed>|null */
-    private ?array $cachedPractice = null;
+    private const PRACTICE_META = [
+        'id' => -1,
+        'title' => 'Latihan: koin pertama', 'titleEn' => 'Practice: first coin', 'topic' => 'Latihan', 'level' => 'Latihan', 'layout' => 'Latihan',
+        'goal' => 'Latihan! Saat Digi menabrak Koin, koinnya harus hilang (bukan Digi), dan SkorKoin bertambah 10. Perbaiki event-nya lalu simpan sebagai proyek tunggal (.c3p) dan unggah.',
+        'goalEn' => 'Practice! When Digi hits a Koin the coin must disappear (not Digi) and SkorKoin goes up by 10. Fix the event, save as a single-file project (.c3p) and upload.',
+        'hint' => 'Layout "Latihan" / event sheet "Latihan"',
+    ];
 
     /**
      * @return list<array<string, mixed>>
      */
     public function all(): array
     {
-        return $this->cachedMissions ??= [
-            $this->mission(
-                id: 0,
-                title: 'Skor koin',
-                titleEn: 'Coin score',
-                topic: 'Variabel',
-                level: 'Mudah',
-                goal: 'Setiap kali tombol Spasi ditekan, variabel skor harus bertambah 5. Skor awal 0 dan harus terus bertambah di setiap penekanan.',
-                goalEn: 'Each time Space is pressed, the skor variable must increase by 5. It starts at 0 and must keep growing with every press.',
-                starter: [
-                    E::variable('skor', 0),
-                    E::block([E::onKey(E::KEY_SPACE)], [E::set('skor', 5)]),
-                ],
-                solution: [
-                    E::variable('skor', 0),
-                    E::block([E::onKey(E::KEY_SPACE)], [E::add('skor', 5)]),
-                ],
-                scenarios: [
-                    ['keys' => [], 'expect' => ['skor' => 0]],
-                    ['keys' => [32], 'expect' => ['skor' => 5]],
-                    ['keys' => [32, 32, 32], 'expect' => ['skor' => 15]],
-                ],
-            ),
-            $this->mission(
-                id: 1,
-                title: 'Nyawa berkurang',
-                titleEn: 'Losing a life',
-                topic: 'Variabel',
-                level: 'Mudah',
-                goal: 'Setiap kali tombol Panah Bawah ditekan, variabel nyawa berkurang 1. Variabel energi tidak boleh ikut berubah. Nyawa awal 3 dan energi awal 3.',
-                goalEn: 'Each time Down Arrow is pressed, the nyawa (lives) variable drops by 1. The energi variable must not change. Both start at 3.',
-                starter: [
-                    E::variable('nyawa', 3),
-                    E::variable('energi', 3),
-                    E::block([E::onKey(E::KEY_DOWN)], [E::subtract('energi', 1)]),
-                ],
-                solution: [
-                    E::variable('nyawa', 3),
-                    E::variable('energi', 3),
-                    E::block([E::onKey(E::KEY_DOWN)], [E::subtract('nyawa', 1)]),
-                ],
-                scenarios: [
-                    ['keys' => [], 'expect' => ['nyawa' => 3, 'energi' => 3]],
-                    ['keys' => [40], 'expect' => ['nyawa' => 2, 'energi' => 3]],
-                    ['keys' => [40, 40], 'expect' => ['nyawa' => 1, 'energi' => 3]],
-                ],
-            ),
-            $this->mission(
-                id: 2,
-                title: 'Naik level',
-                titleEn: 'Level up',
-                topic: 'Kondisi',
-                level: 'Sedang',
-                goal: 'Setiap kali Spasi ditekan, tambah skor 10. Setelah skor bertambah, jika skor lebih dari 25 maka level menjadi 2. Level awal 1 dan skor awal 0.',
-                goalEn: 'Each time Space is pressed, add 10 to skor. After the score grows, if skor is greater than 25 then level becomes 2. Level starts at 1 and skor at 0.',
-                starter: [
-                    E::variable('skor', 0),
-                    E::variable('level', 1),
-                    E::block(
-                        [E::onKey(E::KEY_SPACE)],
-                        [E::add('skor', 10)],
-                        [E::block([E::compare('skor', E::LESS, 25)], [E::set('level', 2)])],
-                    ),
-                ],
-                solution: [
-                    E::variable('skor', 0),
-                    E::variable('level', 1),
-                    E::block(
-                        [E::onKey(E::KEY_SPACE)],
-                        [E::add('skor', 10)],
-                        [E::block([E::compare('skor', E::GREATER, 25)], [E::set('level', 2)])],
-                    ),
-                ],
-                scenarios: [
-                    ['keys' => [32, 32], 'expect' => ['skor' => 20, 'level' => 1]],
-                    ['keys' => [32, 32, 32], 'expect' => ['skor' => 30, 'level' => 2]],
-                    ['keys' => [32, 32, 32, 32, 32], 'expect' => ['skor' => 50, 'level' => 2]],
-                    ['keys' => [], 'expect' => ['skor' => 0, 'level' => 1]],
-                ],
-            ),
-            $this->mission(
-                id: 3,
-                title: 'Roket meluncur',
-                titleEn: 'Rocket launch',
-                topic: 'Perulangan',
-                level: 'Sedang',
-                goal: 'Setiap kali Panah Kanan ditekan, ulangi 5 kali: tambah variabel jarak sebesar 3. Jadi satu penekanan menambah jarak 15.',
-                goalEn: 'Each time Right Arrow is pressed, repeat 5 times: add 3 to the jarak (distance) variable. One press must add 15 in total.',
-                starter: [
-                    E::variable('jarak', 0),
-                    E::block([E::onKey(E::KEY_RIGHT), E::repeat(4)], [E::add('jarak', 3)]),
-                ],
-                solution: [
-                    E::variable('jarak', 0),
-                    E::block([E::onKey(E::KEY_RIGHT), E::repeat(5)], [E::add('jarak', 3)]),
-                ],
-                scenarios: [
-                    ['keys' => [], 'expect' => ['jarak' => 0]],
-                    ['keys' => [39], 'expect' => ['jarak' => 15]],
-                    ['keys' => [39, 39], 'expect' => ['jarak' => 30]],
-                ],
-            ),
-            $this->mission(
-                id: 4,
-                title: 'Gerbang energi',
-                titleEn: 'Energy gate',
-                topic: 'Kondisi',
-                level: 'Sulit',
-                goal: 'Setiap kali Spasi ditekan, jika energi lebih dari 0 maka kurangi energi 1 dan tambah skor 10. Jika energi sudah 0, tidak ada yang berubah. Energi awal 3 dan skor awal 0.',
-                goalEn: 'Each time Space is pressed, if energi is greater than 0 then subtract 1 from energi and add 10 to skor. When energi is already 0, nothing changes. energi starts at 3 and skor at 0.',
-                starter: [
-                    E::variable('skor', 0),
-                    E::variable('energi', 3),
-                    E::block(
-                        [E::onKey(E::KEY_SPACE)],
-                        [],
-                        [E::block([E::compare('energi', E::GREATER_OR_EQUAL, 0)], [E::subtract('energi', 1), E::add('skor', 10)])],
-                    ),
-                ],
-                solution: [
-                    E::variable('skor', 0),
-                    E::variable('energi', 3),
-                    E::block(
-                        [E::onKey(E::KEY_SPACE)],
-                        [],
-                        [E::block([E::compare('energi', E::GREATER, 0)], [E::subtract('energi', 1), E::add('skor', 10)])],
-                    ),
-                ],
-                scenarios: [
-                    ['keys' => [], 'expect' => ['skor' => 0, 'energi' => 3]],
-                    ['keys' => [32, 32], 'expect' => ['skor' => 20, 'energi' => 1]],
-                    ['keys' => [32, 32, 32], 'expect' => ['skor' => 30, 'energi' => 0]],
-                    ['keys' => [32, 32, 32, 32, 32], 'expect' => ['skor' => 30, 'energi' => 0]],
-                ],
-            ),
-        ];
+        $missions = [];
+        foreach (self::META as $index => $meta) {
+            $missions[] = ['id' => $index] + $meta;
+        }
+
+        return $missions;
     }
 
     /**
@@ -168,28 +103,7 @@ final class ConstructMissions
      */
     public function practice(): array
     {
-        return $this->cachedPractice ??= $this->mission(
-            id: -1,
-            title: 'Pemanasan langkah',
-            titleEn: 'Step warm-up',
-            topic: 'Variabel',
-            level: 'Latihan',
-            goal: 'Setiap kali tombol Panah Kanan ditekan, variabel langkah harus bertambah 15 (bukan berkurang). Langkah awal 0.',
-            goalEn: 'Each time Right Arrow is pressed, the langkah (steps) variable must increase by 15, not decrease. It starts at 0.',
-            starter: [
-                E::variable('langkah', 0),
-                E::block([E::onKey(E::KEY_RIGHT)], [E::subtract('langkah', 15)]),
-            ],
-            solution: [
-                E::variable('langkah', 0),
-                E::block([E::onKey(E::KEY_RIGHT)], [E::add('langkah', 15)]),
-            ],
-            scenarios: [
-                ['keys' => [], 'expect' => ['langkah' => 0]],
-                ['keys' => [39], 'expect' => ['langkah' => 15]],
-                ['keys' => [39, 39], 'expect' => ['langkah' => 30]],
-            ],
-        );
+        return self::PRACTICE_META;
     }
 
     /**
@@ -197,38 +111,15 @@ final class ConstructMissions
      */
     public function find(int $id): ?array
     {
-        return $id === -1 ? $this->practice() : ($this->all()[$id] ?? null);
+        if ($id === -1) {
+            return self::PRACTICE_META;
+        }
+
+        return isset(self::META[$id]) ? ['id' => $id] + self::META[$id] : null;
     }
 
-    /**
-     * @param  list<array<string, mixed>>  $starter
-     * @param  list<array<string, mixed>>  $solution
-     * @param  list<array{keys: list<int>, expect: array<string, int|float>}>  $scenarios
-     * @return array<string, mixed>
-     */
-    private function mission(
-        int $id,
-        string $title,
-        string $titleEn,
-        string $topic,
-        string $level,
-        string $goal,
-        string $goalEn,
-        array $starter,
-        array $solution,
-        array $scenarios,
-    ): array {
-        return [
-            'id' => $id,
-            'title' => $title,
-            'titleEn' => $titleEn,
-            'topic' => $topic,
-            'level' => $level,
-            'goal' => $goal,
-            'goalEn' => $goalEn,
-            'starter' => E::sheet(self::SHEET, $starter),
-            'solution' => E::sheet(self::SHEET, $solution),
-            'scenarios' => $scenarios,
-        ];
+    public function count(): int
+    {
+        return count(self::META);
     }
 }

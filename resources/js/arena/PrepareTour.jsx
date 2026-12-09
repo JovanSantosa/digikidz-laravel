@@ -7,8 +7,8 @@ const STEPS = [
     target: '[data-tour="brief"]',
     titleId: "1. Baca Target Misi",
     titleEn: "1. Read the Mission Goal",
-    bodyId: "Setiap misi punya kotak Target Misi. Perhatikan gerakan atau skor yang diminta serta pemicu yang harus ditekan (Bendera Hijau, Spasi, atau Panah). Terjemahan tersedia tepat di bawah soal.",
-    bodyEn: "Every mission shows a Goal box. Check the requested movement or score and which trigger to press (Green Flag, Space, or Arrow key). A translation is always shown right below.",
+    bodyId: "Setiap misi punya kotak Target Misi di sebelah kanan editor. Perhatikan gerakan atau skor yang diminta serta pemicu yang harus ditekan (Bendera Hijau, Spasi, atau Panah). Terjemahan tersedia tepat di bawah soal.",
+    bodyEn: "Every mission shows a Goal box on the right side of the editor. Check the requested movement or score and which trigger to press (Green Flag, Space, or Arrow key). A translation is always shown right below.",
   },
   {
     target: '[data-tour="editor"]',
@@ -28,8 +28,8 @@ const STEPS = [
     target: '[data-tour="nav"]',
     titleId: "4. Pindah Misi Bebas Urutan",
     titleEn: "4. Switch Missions in Any Order",
-    bodyId: "Gunakan tombol Misi berikutnya atau klik nomor 01–10 di atas untuk melompat ke misi mana saja. Misi yang sudah diedit akan bertanda centang (✓).",
-    bodyEn: "Use Next mission or click numbers 01–10 at the top to jump to any mission. Edited missions show a checkmark (✓).",
+    bodyId: "Saat lomba ada 10 misi (01–10). Klik nomor misi atau tombol Misi berikutnya untuk berpindah ke misi mana saja. Misi yang sudah diedit akan bertanda centang (✓). Pratinjau ini hanya menampilkan satu misi contoh.",
+    bodyEn: "The competition has 10 missions (01–10). Click a mission number or Next mission to jump to any mission. Edited missions show a checkmark (✓). This preview shows just one sample mission.",
   },
   {
     target: '[data-tour="finish"]',
@@ -72,7 +72,7 @@ export function PrepareWorkspacePreview({ limitMinutes, children }) {
       </div>
 
       <div className="missionNav preview-nav" data-tour="nav" aria-label="Pratinjau navigasi misi">
-        {Array.from({ length: 10 }, (_, i) => (
+        {Array.from({ length: 1 }, (_, i) => (
           <button
             key={i}
             type="button"
@@ -85,20 +85,25 @@ export function PrepareWorkspacePreview({ limitMinutes, children }) {
         ))}
       </div>
 
-      <div className="brief" data-tour="brief">
-        <Flag />
-        <div>
-          <b>Target misi (Contoh Latihan · Sample)</b>
-          <p className="briefPrimary">Klik bendera hijau agar robot maju 15 langkah ke kanan. Perbaiki angka pada blok lalu jalankan kembali.</p>
-          <p className="briefSub" lang="en">
-            <span className="briefBadge">English</span>
-            Click the green flag to move the robot 15 steps to the right. Fix the number in the block and run it again.
-          </p>
+      <div className="studioLayout">
+        <div className="studioMain">
+          <div className="tour-editor-wrap" data-tour="editor">
+            {children}
+          </div>
         </div>
-      </div>
-
-      <div className="tour-editor-wrap" data-tour="editor">
-        {children}
+        <aside className="studioAside" aria-label="Soal misi">
+          <div className="brief" data-tour="brief">
+            <Flag />
+            <div>
+              <b>Target misi (Contoh Latihan · Sample)</b>
+              <p className="briefPrimary">Klik bendera hijau agar robot maju 15 langkah ke kanan. Perbaiki angka pada blok lalu jalankan kembali.</p>
+              <p className="briefSub" lang="en">
+                <span className="briefBadge">English</span>
+                Click the green flag to move the robot 15 steps to the right. Fix the number in the block and run it again.
+              </p>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <div className="workBar preview-workbar">
@@ -113,9 +118,6 @@ export function PrepareWorkspacePreview({ limitMinutes, children }) {
           </button>
         </div>
         <div className="workBar-nav">
-          <button type="button" className="primary" tabIndex={-1}>
-            Misi berikutnya <ArrowRight size={16} />
-          </button>
           <button type="button" className="finishBtn" data-tour="finish" tabIndex={-1}>
             <Flag size={16} /> Selesai lomba
           </button>

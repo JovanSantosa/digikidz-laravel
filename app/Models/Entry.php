@@ -19,6 +19,7 @@ final class Entry extends Model
     public $timestamps = false;
 
     protected $attributes = [
+        'track' => 'scratch',
         'limit_minutes' => 30,
         'answers' => '{}',
         'revision' => 0,
@@ -27,6 +28,7 @@ final class Entry extends Model
     protected $fillable = [
         'code',
         'name',
+        'track',
         'limit_minutes',
         'started',
         'finished',

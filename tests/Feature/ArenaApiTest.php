@@ -53,6 +53,39 @@ final class ArenaApiTest extends TestCase
             ->assertJsonPath('entries', []);
     }
 
+    public function test_admin_can_delete_participants_and_their_files(): void
+    {
+        $headers = ['x-arena-key' => 'test-admin-key'];
+        $this->postJson('/api/arena', [
+            'action' => 'issue',
+            'roster' => 'Ani	DEL01
+Budi	DEL02
+Cici	DEL03',
+            'minutes' => 30,
+        ], $headers)->assertOk()->assertJsonPath('added', 3);
+
+        Storage::disk('local')->put('projects/DEL01/0/a.sb3', 'x');
+        Storage::disk('local')->put('projects/DEL02/bundle/b.c3p', 'y');
+        Storage::disk('local')->put('projects/DEL03/0/c.sb3', 'z');
+
+        $this->postJson('/api/arena', ['action' => 'delete', 'codes' => ['DEL01']])
+            ->assertStatus(403);
+
+        $this->postJson('/api/arena', ['action' => 'delete', 'codes' => []], $headers)->assertStatus(400);
+        $this->postJson('/api/arena', ['action' => 'delete', 'codes' => 'DEL01'], $headers)->assertStatus(400);
+
+        $response = $this->postJson('/api/arena', ['action' => 'delete', 'codes' => ['del01', ' DEL02 ', 'TIDAKADA']], $headers)
+            ->assertOk()
+            ->assertJsonPath('deleted', 2);
+
+        $this->assertSame(['DEL03'], array_column($response->json('entries'), 'code'));
+        Storage::disk('local')->assertMissing('projects/DEL01/0/a.sb3');
+        Storage::disk('local')->assertMissing('projects/DEL02/bundle/b.c3p');
+        Storage::disk('local')->assertExists('projects/DEL03/0/c.sb3');
+
+        $this->postJson('/api/arena', ['action' => 'open', 'code' => 'DEL01'])->assertStatus(404);
+    }
+
     public function test_full_competition_flow_with_program_and_sb3_upload(): void
     {
         // 1. Panitia mendaftarkan peserta

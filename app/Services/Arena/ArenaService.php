@@ -248,6 +248,43 @@ final class ArenaService
     }
 
     /**
+     * Menghapus peserta beserta semua berkas unggahannya.
+     *
+     * @param  list<mixed>  $codes
+     * @return array{entries: list<array<string, mixed>>, now: int, deleted: int}
+     */
+    public function deleteEntries(array $codes): array
+    {
+        $normalized = array_values(array_unique(array_map(
+            static fn (mixed $code): string => is_string($code) ? strtoupper(trim($code)) : '',
+            $codes,
+        )));
+        $normalized = array_values(array_filter($normalized, static fn (string $code): bool => $code !== ''));
+
+        if ($normalized === [] || count($normalized) > 1000) {
+            throw new ArenaException('Pilih 1–1000 peserta yang akan dihapus.');
+        }
+
+        $deleted = 0;
+        foreach (array_chunk($normalized, 200) as $chunk) {
+            $deleted += Entry::query()->whereIn('code', $chunk)->delete();
+        }
+
+        $disk = Storage::disk($this->diskName());
+        foreach ($normalized as $code) {
+            try {
+                $disk->deleteDirectory('projects/'.$code);
+            } catch (\Throwable) {
+            }
+        }
+
+        return [
+            ...$this->listEntries(),
+            'deleted' => $deleted,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function openParticipant(string $rawCode): array

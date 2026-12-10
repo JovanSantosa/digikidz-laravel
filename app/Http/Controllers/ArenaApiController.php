@@ -84,7 +84,7 @@ final class ArenaApiController extends Controller
         $action = $body['action'] ?? null;
 
         try {
-            if (in_array($action, ['issue', 'list', 'download', 'solution'], true)) {
+            if (in_array($action, ['issue', 'list', 'download', 'solution', 'delete'], true)) {
                 $adminKey = (string) config('arena.admin_key', '');
                 $providedKey = (string) $request->header('x-arena-key', '');
                 if ($adminKey === '' || ! hash_equals($adminKey, $providedKey)) {
@@ -93,6 +93,15 @@ final class ArenaApiController extends Controller
 
                 if ($action === 'list') {
                     return $this->reply($this->arena->listEntries());
+                }
+
+                if ($action === 'delete') {
+                    $codes = $body['codes'] ?? null;
+                    if (! is_array($codes)) {
+                        return $this->fail('Pilih peserta yang akan dihapus.');
+                    }
+
+                    return $this->reply($this->arena->deleteEntries(array_values($codes)));
                 }
 
                 if ($action === 'solution') {

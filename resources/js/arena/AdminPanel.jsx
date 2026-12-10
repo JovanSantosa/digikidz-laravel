@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { KeyRound, Plus, RefreshCw, Download, Copy, Play, X, Flag } from "lucide-react";
+import { KeyRound, Plus, RefreshCw, Download, Copy, Play, X, Flag, Trash2 } from "lucide-react";
 import { ScratchStudio } from "./scratch-studio";
 import { zipSync } from "fflate";
 import { missions } from "../lib/missions.mjs";
@@ -51,6 +51,10 @@ export default function AdminPanel({ exit }) {
   const [track, setTrack] = useState("scratch");
   const [tracks, setTracks] = useState({});
   const [filter, setFilter] = useState("all");
+  const [picked, setPicked] = useState([]);
+  const [toDelete, setToDelete] = useState(null);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delErr, setDelErr] = useState("");
 
   const isBundle = r => isFileTrack(r) && tracks[r.track]?.bundle === true;
   const rowExt = r => (isFileTrack(r) ? tracks[r.track]?.extension || "bin" : "sb3");
@@ -78,6 +82,29 @@ export default function AdminPanel({ exit }) {
     } finally {
       sb(false);
     }
+  }
+
+  async function removeEntries() {
+    if (!toDelete?.length) return;
+    setDelBusy(true);
+    setDelErr("");
+    try {
+      const data = await api("delete", { codes: toDelete.map(r => r.code) }, key);
+      sr(data.entries);
+      setTracks(data.tracks || {});
+      su(data.now);
+      setPicked(list => list.filter(code => data.entries.some(r => r.code === code)));
+      sm(data.deleted + " peserta dihapus.");
+      setToDelete(null);
+    } catch (e) {
+      setDelErr(e.message);
+    } finally {
+      setDelBusy(false);
+    }
+  }
+
+  function togglePicked(code) {
+    setPicked(list => (list.includes(code) ? list.filter(c => c !== code) : [...list, code]));
   }
 
   async function openViewer(r, id) {
@@ -303,15 +330,23 @@ export default function AdminPanel({ exit }) {
               ))}
             </div>
             <p className="muted">Diurutkan berdasarkan jumlah benar, lalu waktu tercepat. Diperbarui pukul {new Date(updated).toLocaleTimeString("id-ID")}.</p>
+            {picked.length > 0 && (
+              <div className="bulkBar" role="status">
+                <span>{picked.length} peserta dipilih</span>
+                <button type="button" className="secondary dangerBtn" disabled={busy || dlBusy} onClick={() => { setDelErr(""); setToDelete(rows.filter(r => picked.includes(r.code))); }}><Trash2 />Hapus terpilih</button>
+                <button type="button" className="textBtn" onClick={() => setPicked([])}>Batalkan pilihan</button>
+              </div>
+            )}
             {shown.length === 0 ? <p>{rows.length === 0 ? "Belum ada peserta. Buat kode di atas untuk memulai." : "Belum ada peserta di track ini."}</p> : (
               <div className="tableScroll">
                 <table>
                   <thead>
-                    <tr>{["Peserta", "Track", "Kode masuk", "Status", "Benar", "Batas", "Waktu pengerjaan", "Misi belum benar", "Berkas"].map(s => <th key={s}>{s}</th>)}</tr>
+                    <tr><th><input type="checkbox" aria-label="Pilih semua peserta yang tampil" checked={shown.length > 0 && shown.every(r => picked.includes(r.code))} onChange={e => setPicked(e.target.checked ? [...new Set([...picked, ...shown.map(r => r.code)])] : picked.filter(c => !shown.some(r => r.code === c)))} /></th>{["Peserta", "Track", "Kode masuk", "Status", "Benar", "Batas", "Waktu pengerjaan", "Misi belum benar", "Berkas"].map(s => <th key={s}>{s}</th>)}<th>Hapus</th></tr>
                   </thead>
                   <tbody>
                     {shown.map(r => (
                       <tr key={r.code}>
+                        <td><input type="checkbox" aria-label={"Pilih " + r.name} checked={picked.includes(r.code)} onChange={() => togglePicked(r.code)} /></td>
                         <td>{r.name}</td>
                         <td>{trackLabel(r)}</td>
                         <td>
@@ -327,6 +362,7 @@ export default function AdminPanel({ exit }) {
                         <td>{r.started ? duration((r.finished || updated) - r.started) : "—"}</td>
                         <td>{r.checks ? r.checks.map((c, i) => (c ? null : i + 1)).filter(Boolean).join(", ") || "—" : "—"}</td>
                         <td>{rowFiles(r).length ? <button type="button" className="tinyBtn" disabled={dlBusy} onClick={() => { setDlErr(""); setSelected(r); }}><Download size={14} /> {rowFiles(r).length} file</button> : "—"}</td>
+                        <td><button type="button" className="tinyBtn dangerBtn" aria-label={"Hapus peserta " + r.name} disabled={busy || dlBusy} onClick={() => { setDelErr(""); setToDelete([r]); }}><Trash2 size={15} /></button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -335,6 +371,22 @@ export default function AdminPanel({ exit }) {
             )}
           </div>
         </>
+      )}
+      {toDelete && (
+        <Modal title={toDelete.length === 1 ? "Hapus peserta?" : "Hapus " + toDelete.length + " peserta?"} close={() => { if (!delBusy) setToDelete(null); }}>
+          <p>
+            {toDelete.length === 1
+              ? <><b>{toDelete[0].name}</b> (<code>{toDelete[0].code}</code>) akan dihapus beserta jawaban dan semua berkas yang pernah diunggah.</>
+              : <>{toDelete.length} peserta akan dihapus beserta jawaban dan semua berkas yang pernah diunggah{toDelete.length <= 5 ? ": " + toDelete.map(r => r.name + " (" + r.code + ")").join(", ") : ""}.</>}
+            {" "}Tindakan ini tidak bisa dibatalkan. Peserta yang sedang mengerjakan akan langsung keluar dari lomba.
+          </p>
+          {toDelete.some(r => r.started && !r.finished && !r.timedOut) && <p className="error" role="alert">Ada peserta yang sedang mengerjakan lomba.</p>}
+          {delErr && <p className="error" role="alert">{delErr}</p>}
+          <div className="actions">
+            <button type="button" className="primary dangerPrimary" disabled={delBusy} onClick={removeEntries}><Trash2 />{delBusy ? "Menghapus…" : "Ya, hapus"}</button>
+            <button type="button" className="secondary" disabled={delBusy} onClick={() => setToDelete(null)}>Batal</button>
+          </div>
+        </Modal>
       )}
       {selected && !viewer && (
         <Modal title={`Berkas .${rowExt(selected)} · ${selected.name} (${selected.code})`} close={() => { if (!dlBusy) setSelected(null); }}>

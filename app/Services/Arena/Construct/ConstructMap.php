@@ -351,7 +351,7 @@ final class ConstructMap
                 'sheet' => $sheet,
                 'layers' => [
                     ['name' => 'Latar', 'instances' => [['type' => $background, 'x' => 0, 'y' => 0, 'w' => $width, 'h' => $height]]],
-                    ['name' => 'Main', 'instances' => array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -230, 'w' => 940, 'h' => 190, 'text' => $brief, 'size' => 20]])],
+                    ['name' => 'Main', 'instances' => array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -380, 'w' => 940, 'h' => 360, 'text' => $brief, 'size' => 20]])],
                 ],
             ],
             'sheet' => E::sheet($sheet, array_merge([E::comment($brief)], $events)),

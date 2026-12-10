@@ -78,6 +78,9 @@ final class ConstructTrackTest extends TestCase
             $this->assertSame(['Latar', 'Main'], array_column($layout['layers'], 'name'));
             $this->assertNotEmpty($layout['layers'][0]['instances']);
             $this->assertNotEmpty($layout['layers'][1]['instances']);
+            $brief = (string) collect($layout['layers'][1]['instances'])->firstWhere('type', 'Soal')['properties']['text'];
+            $this->assertStringStartsWith(sprintf('SOAL MISI %02d:', $i), $brief);
+            $this->assertStringContainsString($this->track->publicMissions()[$i - 1]['goal'], $brief);
         }
         $this->assertNotFalse($zip->locateName('images/digi1-animation 1-000.png'));
         $this->assertNotFalse($zip->locateName('images/latarrumput.png'));

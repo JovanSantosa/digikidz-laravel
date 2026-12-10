@@ -127,13 +127,13 @@ export function PrepareWorkspacePreview({ limitMinutes, children }) {
   );
 }
 
-export function SpotlightTour({ active, onComplete }) {
+export function SpotlightTour({ active, onComplete, steps = STEPS }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
   const [cardStyle, setCardStyle] = useState({ top: 24, left: 16 });
   const cardRef = useRef(null);
 
-  const step = STEPS[stepIndex];
+  const step = steps[stepIndex];
 
   const measure = useCallback(() => {
     if (!active) return;
@@ -205,7 +205,7 @@ export function SpotlightTour({ active, onComplete }) {
   if (!active) return null;
 
   const isFirst = stepIndex === 0;
-  const isLast = stepIndex === STEPS.length - 1;
+  const isLast = stepIndex === steps.length - 1;
 
   return (
     <div className="tour-layer" role="dialog" aria-modal="true" aria-labelledby="tour-title">
@@ -231,7 +231,7 @@ export function SpotlightTour({ active, onComplete }) {
       <div className="tour-card" ref={cardRef} style={cardStyle}>
         <div className="tour-head">
           <span className="tour-step-badge">
-            <Sparkles size={13} /> Panduan Wajib · {stepIndex + 1} / {STEPS.length}
+            <Sparkles size={13} /> Panduan Wajib · {stepIndex + 1} / {steps.length}
           </span>
         </div>
 
@@ -245,7 +245,7 @@ export function SpotlightTour({ active, onComplete }) {
         </p>
 
         <div className="tour-dots" aria-hidden="true">
-          {STEPS.map((_, i) => (
+          {steps.map((_, i) => (
             <span key={i} className={i === stepIndex ? "on" : i < stepIndex ? "done" : ""} />
           ))}
         </div>
@@ -267,7 +267,7 @@ export function SpotlightTour({ active, onComplete }) {
               if (isLast) {
                 onComplete();
               } else {
-                setStepIndex(i => Math.min(STEPS.length - 1, i + 1));
+                setStepIndex(i => Math.min(steps.length - 1, i + 1));
               }
             }}
           >

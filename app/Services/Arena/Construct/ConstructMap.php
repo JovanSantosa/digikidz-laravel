@@ -48,7 +48,7 @@ final class ConstructMap
 
         return $this->project->write([
             'viewport' => self::VIEWPORT,
-            'types' => array_intersect_key($this->types($fixed), array_flip(['Digi1', 'Koin1', 'Skor1', 'LatarRumput'])),
+            'types' => array_intersect_key($this->types($fixed), array_flip(['Digi1', 'Koin1', 'Skor1', 'Soal', 'LatarRumput'])),
             'layouts' => [$mission['layout']],
             'sheets' => [$mission['sheet']],
             'firstLayout' => 'Latihan',
@@ -71,6 +71,7 @@ final class ConstructMap
             'LatarAspal' => $tiled('aspal'),
             'LatarMalam' => $tiled('malam'),
             'LatarLangit' => $tiled('langit'),
+            'Soal' => $text,
 
             'Digi1' => $sprite('digi', [['EightDir', '8Direction']]),
             'Koin1' => $sprite('koin'),
@@ -340,6 +341,8 @@ final class ConstructMap
      */
     private function mission(string $layout, string $sheet, string $background, int $width, int $height, array $instances, array $events): array
     {
+        $brief = $this->brief($layout);
+
         return [
             'layout' => [
                 'name' => $layout,
@@ -348,11 +351,32 @@ final class ConstructMap
                 'sheet' => $sheet,
                 'layers' => [
                     ['name' => 'Latar', 'instances' => [['type' => $background, 'x' => 0, 'y' => 0, 'w' => $width, 'h' => $height]]],
-                    ['name' => 'Main', 'instances' => $instances],
+                    ['name' => 'Main', 'instances' => array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -230, 'w' => 940, 'h' => 190, 'text' => $brief, 'size' => 20]])],
                 ],
             ],
-            'sheet' => E::sheet($sheet, $events),
+            'sheet' => E::sheet($sheet, array_merge([E::comment($brief)], $events)),
         ];
+    }
+
+    /**
+     * Teks soal yang ditaruh DI DALAM proyek: di atas bingkai layout (tidak ikut tampil saat game dijalankan)
+     * dan sebagai komentar pertama event sheet.
+     */
+    private function brief(string $layout): string
+    {
+        $catalog = new ConstructMissions;
+        $meta = $catalog->practice();
+        $number = 0;
+        foreach ($catalog->all() as $mission) {
+            if ($mission['layout'] === $layout) {
+                $meta = $mission;
+                $number = $mission['id'] + 1;
+            }
+        }
+        $heading = $number > 0 ? sprintf('SOAL MISI %02d: %s', $number, $meta['title']) : 'SOAL LATIHAN: '.$meta['title'];
+
+        return implode('
+', [$heading, $meta['goal'], 'EN: '.$meta['goalEn'], 'Tingkat: '.$meta['level'].' | Topik: '.$meta['topic']]);
     }
 
     /**

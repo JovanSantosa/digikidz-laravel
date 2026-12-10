@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { zipSync, strToU8 } from "fflate";
 
 const rootDir = fileURLToPath(new URL("../", import.meta.url));
@@ -39,7 +39,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-function makeSb3(missionId) {
+export function makeSb3(missionId) {
   const isM0 = missionId === 0;
   const title = isM0 ? "Robot tersesat" : "Koin kosmik";
   const spriteFile = isM0 ? "robot-sprite.png" : "coin-sprite.png";
@@ -138,7 +138,7 @@ function percentile(sorted, p) {
   return sorted[idx];
 }
 
-function summarize(values) {
+export function summarize(values) {
   if (!values.length) return { count: 0, min: 0, avg: 0, p50: 0, p95: 0, p99: 0, max: 0 };
   const sorted = [...values].sort((a, b) => a - b);
   const sum = sorted.reduce((acc, v) => acc + v, 0);
@@ -301,7 +301,9 @@ async function main() {
   if (stats.failedUsers > 0) process.exitCode = 1;
 }
 
-main().catch(err => {
-  console.error("Load test aborted:", err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(err => {
+    console.error("Load test aborted:", err);
+    process.exit(1);
+  });
+}

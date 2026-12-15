@@ -1,7 +1,7 @@
 import { missions, fresh, valid, initial, simulate } from "./missions.mjs";
 const fixes=[
- {i:0,n:10},{i:0,mode:"change"},{i:0,value:"y"},{i:1,value:"y"},{i:1,n:3},
- {i:2,n:2},{i:0,op:">"},{i:0,op:"<"},{i:2,n:1},{i:0,n:9}
+ {i:0,n:10},{i:0,mode:"change"},{i:0,value:"y"},{i:1,value:"y"},{i:0,n:3},
+ {i:0,op:">"},{i:0,value:"skor"},{i:1,mode:"change"},{i:1,n:2},{i:1,op:"="}
 ];
 export function solution(id){
  const ref=fresh(missions[id]),{i,...patch}=fixes[id]; Object.assign(ref.blocks[i],patch);
@@ -16,7 +16,7 @@ export function pass(id,p){
    const r=simulate(ref,a,ev),s=simulate(p,b,ev);
    if(s.truncated)return false;
    if(JSON.stringify(r.state)!==JSON.stringify(s.state))return false;
-   if([4,5,8].includes(id)&&JSON.stringify(r.history)!==JSON.stringify(s.history))return false;
+   if([4,8].includes(id)&&JSON.stringify(r.history)!==JSON.stringify(s.history))return false;
    a=r.state;b=s.state;
   }
  }

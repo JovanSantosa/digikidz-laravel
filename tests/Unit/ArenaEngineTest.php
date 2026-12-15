@@ -43,7 +43,7 @@ final class ArenaEngineTest extends TestCase
 
             $freshProject = $this->compileProgramToProject($fresh);
             $solProject = $this->compileProgramToProject($solution);
-            $trace = in_array($m['id'], [4, 5, 8], true);
+            $trace = in_array($m['id'], [4, 8], true);
 
             $this->assertFalse($this->judge->assessScratch($freshProject, $solution, $trace)['ok'], "Scratch mission {$m['id']} fresh should fail");
             $this->assertTrue($this->judge->assessScratch($solProject, $solution, $trace)['ok'], "Scratch mission {$m['id']} solution should pass");
@@ -56,8 +56,7 @@ final class ArenaEngineTest extends TestCase
         $cheated4 = [
             'event' => 'bendera',
             'blocks' => [
-                ['kind' => 'set', 'value' => 'ukuran', 'n' => 100],
-                ['kind' => 'change', 'value' => 'ukuran', 'n' => 30],
+                ['kind' => 'change', 'value' => 'y', 'n' => -18],
             ],
         ];
 

@@ -19,7 +19,7 @@ final class MissionCatalog
     ];
 
     /** @var list<int> */
-    private const TRACE_MISSIONS = [4, 5, 8];
+    private const TRACE_MISSIONS = [4, 8];
 
     /** @var list<array<string, mixed>>|null */
     private ?array $cachedMissions = null;
@@ -44,12 +44,12 @@ final class MissionCatalog
             ['Koin kosmik', 'Variabel', 'Mudah', 'coin', 'Setiap kali spasi ditekan untuk mengambil koin, tambah skor sebanyak 5. Koin berikutnya harus menambah skor lagi.', 'spasi', [$set('skor', 5)]],
             ['Roket meluncur', 'Gerakan', 'Mudah', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 20 langkah tanpa bergeser ke samping.', 'atas', [$change('x', 20)]],
             ['Portal bintang', 'Koordinat', 'Mudah', 'portal', 'Saat bendera hijau diklik, pindahkan portal ke koordinat x = 30 dan y = 20, dari posisi awal mana pun.', 'bendera', [$set('x', 30), $set('x', 20)]],
-            ['Kristal raksasa', 'Tampilan', 'Sedang', 'gem', 'Saat bendera hijau diklik, atur ukuran kristal menjadi 100%, lalu perbesar 10 poin persentase sebanyak 3 kali hingga 130%.', 'bendera', [$set('ukuran', 100), $repeat(2), $change('ukuran', 10), $end]],
-            ['Orbit bintang', 'Perulangan', 'Sedang', 'star', 'Saat spasi ditekan, bintang harus bergerak 4 kali. Tiap langkah menambah x sebesar 5 dan y sebesar 2.', 'spasi', [$repeat(4), $change('x', 5), $change('y', -2), $end]],
-            ['Bug penjaga', 'Kondisi', 'Sedang', 'bug', 'Setiap kali spasi ditekan, tambah skor 3 hanya jika posisi x lebih besar dari 0. Di tengah atau di kiri, skor tetap.', 'spasi', [$cond('x', '<', 0), $change('skor', 3), $end]],
-            ['Energi ekstra', 'Kondisi', 'Sulit', 'heart', 'Setiap kali spasi ditekan, tambah energi 1 hanya jika energi kurang dari 5. Energi penuh harus tetap 5.', 'spasi', [$cond('energi', '>', 5), $change('energi', 1), $end]],
-            ['Kilatan ganda', 'Perulangan', 'Sulit', 'bolt', 'Saat panah kanan ditekan, lakukan 2 langkah. Di tiap langkah, geser 10 ke kanan dan tambah skor 1.', 'kanan', [$repeat(2), $change('x', 10), $change('skor', -1), $end]],
-            ['Gerbang akhir', 'Kondisi', 'Sulit', 'flag', 'Saat spasi ditekan, jika skor lebih dari 9, pindahkan bendera ke x = 40 dan tambah energi 2. Jika skor 9 atau kurang, semuanya tetap.', 'spasi', [$cond('skor', '>', 10), $set('x', 40), $change('energi', 2), $end]],
+            ['Bintang jatuh', 'Perulangan', 'Sedang', 'star', 'Saat bendera hijau diklik, bintang harus jatuh 3 kali. Tiap kali jatuh, nilai y berkurang 6.', 'bendera', [$repeat(2), $change('y', -6), $end]],
+            ['Nyawa pesawat', 'Kondisi', 'Sedang', 'heart', 'Setiap kali spasi ditekan (pesawat tertabrak musuh), kurangi energi 1 hanya jika energi masih lebih dari 0. Energi tidak boleh turun di bawah 0.', 'spasi', [$cond('energi', '<', 0), $change('energi', -1), $end]],
+            ['Berlian Nano', 'Variabel', 'Sedang', 'gem', 'Saat spasi ditekan (Nano menyentuh berlian), tambah skor 1 lalu pindahkan berlian ke x = 170 supaya muncul lagi di kanan.', 'spasi', [$change('energi', 1), $set('x', 170)]],
+            ['Dinding labirin', 'Kondisi', 'Sulit', 'flag', 'Setiap kali spasi ditekan (pemain menyentuh dinding), jika x lebih dari 5, kurangi energi 1 lalu kembalikan pemain ke posisi awal x = -150. Jika x 5 atau kurang, semuanya tetap.', 'spasi', [$cond('x', '>', 5), $set('energi', -1), $set('x', -150), $end]],
+            ['Balon beruntun', 'Perulangan', 'Sulit', 'bolt', 'Saat spasi ditekan, pecahkan 3 balon merah. Tiap balon menambah skor 2 dan menaikkan y sebesar 4.', 'spasi', [$repeat(3), $change('skor', 1), $change('y', 4), $end]],
+            ['Game over', 'Kondisi', 'Sulit', 'bug', 'Setiap kali spasi ditekan (monster menyentuh pemain), kurangi energi 1. Jika energi menjadi tepat 0, skor kembali ke 0 (game over). Jika tidak, skor tetap.', 'spasi', [$change('energi', -1), $cond('energi', '>', 0), $set('skor', 0), $end]],
         ];
 
         $result = [];

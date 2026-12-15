@@ -30,7 +30,7 @@ export function Modal({title,close,children}){
 }
 export const evLabel={kanan:"panah kanan ditekan",atas:"panah atas ditekan",spasi:"spasi ditekan",bendera:"bendera hijau diklik"};
 export function Stage({m,p}){
- const cases=m.id===6?[{x:-10},{x:0},{x:10}]:m.id===7?[{energi:3},{energi:5}]:m.id===9?[{skor:9},{skor:10},{skor:12}]:null;
+ const cases=m.id===5?[{energi:0},{energi:3}]:m.id===7?[{x:0},{x:10}]:m.id===9?[{energi:1},{energi:3}]:null;
  const [preset,setPreset]=useState(0);
  const [s,ss]=useState({...initial}),[info,si]=useState("Siap dijalankan."),[playing,sp]=useState(false);const timer=useRef(null);
  useEffect(()=>{clearTimeout(timer.current);ss({...initial,...cases?.[preset]});si("Siap dijalankan.");sp(false);return()=>clearTimeout(timer.current)},[m.id,p,preset]);

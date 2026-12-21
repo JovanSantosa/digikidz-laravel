@@ -86,6 +86,6 @@ final class ConstructTrack implements BundleFileTrack
      */
     private function publicView(array $mission): array
     {
-        return array_intersect_key($mission, array_flip(['id', 'title', 'titleEn', 'topic', 'level', 'goal', 'goalEn', 'hint']));
+        return array_intersect_key($mission, array_flip(['id', 'title', 'titleEn', 'goal', 'goalEn', 'hint']));
     }
 }

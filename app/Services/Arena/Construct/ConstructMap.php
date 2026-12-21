@@ -268,8 +268,7 @@ final class ConstructMap
         ], [
             E::comment('Misi: platform yang terkena peluru harus jatuh. Variabel objek Jatuh = 1 berarti platform sedang jatuh.'),
             E::block([E::onStart()], [E::destroy('Peluru6')]),
-            E::block([E::everyTick()], [E::angleToward('Meriam6', 'Mouse.X', 'Mouse.Y')]),
-            E::block([E::onClick()], [E::spawn('Meriam6', 'Peluru6', 'Main', 1)]),
+            E::block([E::onClick()], [E::angleToward('Meriam6', 'Mouse.X', 'Mouse.Y'), E::spawn('Meriam6', 'Peluru6', 'Main', 1)]),
             E::block(
                 [E::onCollision('Peluru6', 'Papan6')],
                 [E::action('set-instvar-value', 'Papan6', ['instance-variable' => 'Jatuh', 'value' => '1']), E::destroy('Peluru6')],
@@ -299,8 +298,7 @@ final class ConstructMap
             E::comment('Misi: peluru yang mengenai Digi mengurangi nyawa; di nyawa 0 Digi dihapus supaya nyawa tidak negatif (sudah disediakan). Klik layar untuk menembak.'),
             E::variable('Nyawa', 3),
             E::block([E::onStart()], [E::destroy('Peluru7')]),
-            E::block([E::everyTick()], [E::angleToward('Meriam7', 'Mouse.X', 'Mouse.Y')]),
-            E::block([E::onClick()], [E::spawn('Meriam7', 'Peluru7', 'Main', 1)]),
+            E::block([E::onClick()], [E::angleToward('Meriam7', 'Mouse.X', 'Mouse.Y'), E::spawn('Meriam7', 'Peluru7', 'Main', 1)]),
             E::block(
                 [E::onCollision('Peluru7', $fixed ? 'Digi7' : 'Tembok7')],
                 [E::subtract('Nyawa', 1), E::destroy('Peluru7'), E::setText('TeksNyawa7', '"Nyawa: " & Nyawa')],
@@ -438,7 +436,7 @@ final class ConstructMap
         $heading = $number > 0 ? sprintf('SOAL MISI %02d: %s', $number, $meta['title']) : 'SOAL LATIHAN: '.$meta['title'];
 
         return implode('
-', [$heading, $meta['goal'], 'EN: '.$meta['goalEn'], 'Tingkat: '.$meta['level'].' | Topik: '.$meta['topic']]);
+', [$heading, $meta['goal'], 'EN: '.$meta['goalEn']]);
     }
 
     /**

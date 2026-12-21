@@ -279,7 +279,7 @@ final class ConstructJudge
         $digi = $this->need($e, 'Digi7');
         $lives = $this->variable($e, 'Nyawa');
 
-        $problem = $this->aimAndFire($e, $cannon, 'Peluru7', $digi->x, $digi->y);
+        $problem = $this->aimAndFire($e, $cannon, 'Peluru7', $digi->x, $digi->y, true);
         if ($problem !== null) {
             return $problem;
         }
@@ -302,7 +302,7 @@ final class ConstructJudge
         }
 
         for ($shot = 2; $shot <= $lives; $shot++) {
-            $problem = $this->aimAndFire($e, $cannon, 'Peluru7', 700, 400);
+            $problem = $this->aimAndFire($e, $cannon, 'Peluru7', 700, 400, true);
             if ($problem !== null) {
                 return $problem;
             }
@@ -412,13 +412,13 @@ final class ConstructJudge
 
     // --- Pembantu ----------------------------------------------------------------------------------
 
-    private function aimAndFire(Engine $e, Instance $cannon, string $bulletType, float $mx, float $my): ?string
+    private function aimAndFire(Engine $e, Instance $cannon, string $bulletType, float $mx, float $my, bool $aimsOnClick = false): ?string
     {
         $e->moveMouse($mx, $my);
         $e->tick();
         $want = rad2deg(atan2($my - $cannon->y, $mx - $cannon->x));
         $diff = fmod(abs($cannon->degrees() - $want), 360);
-        if (min($diff, 360 - $diff) > 6) {
+        if (! $aimsOnClick && min($diff, 360 - $diff) > 6) {
             return 'Meriam harus menghadap ke mouse (sudut seharusnya '.round($want).'°, sekarang '.round($cannon->degrees()).'°).';
         }
 

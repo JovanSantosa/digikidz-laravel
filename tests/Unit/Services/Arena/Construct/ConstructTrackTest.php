@@ -61,7 +61,7 @@ final class ConstructTrackTest extends TestCase
         $this->assertSame(10, $this->track->missionCount());
         $this->assertSame('c3p', $this->track->extension());
         foreach ($this->track->publicMissions() as $mission) {
-            $this->assertSame(['id', 'title', 'titleEn', 'topic', 'level', 'goal', 'goalEn', 'hint'], array_keys($mission));
+            $this->assertSame(['id', 'title', 'titleEn', 'goal', 'goalEn', 'hint'], array_keys($mission));
         }
         $this->assertSame(-1, $this->track->practiceMission()['id']);
     }

@@ -27,6 +27,7 @@ export const b = {
  if: (cond, body) => ({ op: "control_if", cond, sub: body }),
  hide: () => ({ op: "looks_hide" }),
  show: () => ({ op: "looks_show" }),
+ goXY: (x, y) => ({ op: "motion_gotoxy", inputs: { X: num(x), Y: num(y) } }),
  goRandom: () => ({ op: "motion_goto", inputs: { TO: [1, "menu:_random_"] }, menu: { id: "menu:_random_", op: "motion_goto_menu", fields: { TO: ["_random_", null] } } }),
  costume: name => ({ op: "looks_switchcostumeto", inputs: { COSTUME: [1, "menu:" + name] }, menu: { id: "menu:" + name, op: "looks_costume", fields: { COSTUME: [name, null] } } }),
  backdrop: name => ({ op: "looks_switchbackdropto", inputs: { BACKDROP: [1, "menu:" + name] }, menu: { id: "menu:" + name, op: "looks_backdrops", fields: { BACKDROP: [name, null] } } }),
@@ -123,7 +124,7 @@ export const scenarios = {
    { name: "Karakter", costumes: kirby, x: 0, y: -100, size: 100, scripts: arrows() },
    { name: "Koin", costumes: [{ name: "Koin", file: ASSET.koin }], x: 90, y: 60, size: 60, scripts: [
     [b.flag(), b.set("skor", 0), b.show(), b.forever([
-     b.if(b.touching("Karakter"), [b.change("skor", fixed ? 10 : 1), b.hide(), b.goRandom(), b.show()]),
+     b.if(b.touching("Karakter"), [b.change("skor", fixed ? 10 : 1), b.hide(), fixed ? b.goRandom() : b.goXY(90, 60), b.show()]),
     ])],
    ] },
   ],

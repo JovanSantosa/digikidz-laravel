@@ -12,7 +12,7 @@ final class BlockGrader
         ['i' => 0, 'mode' => 'change'],
         ['i' => 0, 'value' => 'y'],
         ['i' => 1, 'value' => 'y'],
-        ['i' => 1, 'n' => 30],
+        ['i' => 1, 'mode' => 'set'],
         ['i' => 0, 'n' => 3],
         ['i' => 0, 'op' => '>'],
         ['i' => 1, 'mode' => 'set'],

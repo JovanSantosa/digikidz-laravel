@@ -46,9 +46,9 @@ final class MissionCatalog
         $rows = [
             ['Gerakan Robot', 'Gerakan', 'Mudah', 'robot', 'Setiap kali panah kanan ditekan, robot harus bergeser 10 langkah ke kanan. Tingginya tetap.', 'kanan', [$change('x', -10)]],
             ['Menambah Skor', 'Variabel', 'Mudah', 'coin', 'Setiap kali spasi ditekan untuk mengambil koin, tambah skor sebanyak 5. Koin berikutnya harus menambah skor lagi.', 'spasi', [$set('skor', 5)]],
-            ['Gerakan Roket', 'Gerakan', 'Mudah', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 20 langkah tanpa bergeser ke samping.', 'atas', [$change('x', 20)]],
+            ['Gerakan Roket', 'Gerakan', 'Mudah', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 20 langkah.', 'atas', [$change('x', 20)]],
             ['Posisi Awal', 'Koordinat', 'Mudah', 'portal', 'Saat bendera hijau diklik, pindahkan portal ke koordinat x = 30 dan y = 20, dari posisi awal mana pun.', 'bendera', [$set('x', 30), $set('x', 20)]],
-            ['Skor dan Waktu Awal', 'Variabel', 'Mudah', 'flag', 'Saat bendera hijau diklik, permainan dimulai dengan skor 0 dan waktu 30. Atur kedua nilai itu, apa pun nilai sebelumnya.', 'bendera', [$set('skor', 0), $set('waktu', 3)]],
+            ['Skor dan Waktu Awal', 'Variabel', 'Mudah', 'flag', 'Saat bendera hijau diklik, permainan dimulai dengan skor 0 dan waktu 30. Itu harus berlaku apa pun nilai sebelumnya.', 'bendera', [$set('skor', 0), $change('waktu', 30)]],
             ['Mengumpulkan Koin', 'Perulangan', 'Sedang', 'coin', 'Karakter bisa digerakkan dengan tombol panah. Setiap kali karakter menyentuh koin: koin harus menghilang, skor bertambah 10, lalu koin muncul lagi di posisi acak.', 'spasi', [$repeat(2), $change('skor', 10), $end]],
             ['Hitung Mundur', 'Kondisi', 'Sedang', 'bolt', 'Saat game dimulai (bendera hijau diklik), waktu berkurang 1 setiap detik. Saat waktu mencapai 0, hitungan harus berhenti dan waktu tidak boleh kurang dari 0.', 'spasi', [$cond('waktu', '<', 0), $change('waktu', -1), $end]],
             ['Ekspresi Karakter', 'Kondisi', 'Sedang', 'bug', 'Kirby bisa digerakkan dengan tombol panah. Buat skrip agar saat Kirby menyentuh pedang kostumnya menjadi Sword Kirby (memegang pedang), dan saat menyentuh palu kostumnya menjadi Hammer Kirby (memegang palu).', 'spasi', [$cond('skor', '>', 9), $change('kostum', 2), $end]],

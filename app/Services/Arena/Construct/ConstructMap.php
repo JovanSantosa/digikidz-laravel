@@ -14,6 +14,14 @@ final class ConstructMap
 {
     public const VIEWPORT = [960, 540];
 
+    /** Warna dasar layer latar (0 sampai 1), supaya latar tetap berwarna walau gambar ubinnya belum tampil. */
+    private const SKY = [
+        'LatarLangit' => [0.49, 0.79, 0.96],
+        'LatarMalam' => [0.18, 0.2, 0.35],
+        'LatarRumput' => [0.41, 0.75, 0.31],
+        'LatarAspal' => [0.44, 0.45, 0.5],
+    ];
+
     public function __construct(private readonly ConstructProject $project) {}
 
     /**
@@ -65,6 +73,7 @@ final class ConstructMap
         $sprite = static fn (string $art, array $behaviors = [], array $extra = []): array => ['plugin' => 'Sprite', 'art' => $art, 'behaviors' => $behaviors] + $extra;
         $tiled = static fn (string $art): array => ['plugin' => 'TiledBg', 'art' => $art];
         $text = ['plugin' => 'Text'];
+        $cannon = ['origin' => [0.15, 0.5], 'points' => [[0.97, 0.5]]];
 
         return [
             'LatarRumput' => $tiled('rumput'),
@@ -77,35 +86,44 @@ final class ConstructMap
             'Koin1' => $sprite('koin'),
             'Skor1' => $text,
 
-            'Tobi2' => $sprite('tobi'),
+            'Digi2' => $sprite('digi', [['Platform', 'Platform']]),
+            'Lantai2' => $sprite('lantai', [['solid', 'Solid']]),
+            'Papan2' => $sprite('lantai', $fixed ? [['jumpthru', 'Jumpthru']] : []),
 
-            'Mobil3' => $sprite('mobil', [['Car', 'Car']]),
+            'Tobi3' => $sprite('tobi', [['Platform', 'Platform']], ['animations' => ['Idle' => 'tobi-idle', 'Walk' => 'tobi-walk', 'Jump' => 'tobi-jump']]),
+            'Lantai3' => $sprite('lantai', [['solid', 'Solid']]),
 
-            'Mobil4' => $sprite('mobil', [['Car', 'Car']]),
+            'Awan4' => $sprite('awan'),
+            'Pohon4' => $sprite('pohon'),
+            'Batu4' => $sprite('batu'),
+            'Digi4' => $sprite('digi', $fixed ? [['Platform', 'Platform'], ['scrollto', 'ScrollTo']] : [['Platform', 'Platform']]),
+            'Lantai4' => $sprite('lantai', [['solid', 'Solid']]),
+
+            'TeksWaktu5' => $text,
+
+            'Meriam6' => $sprite('meriam', [], $cannon),
+            'Peluru6' => $sprite('peluru', [['Bullet', 'Bullet']]),
+            'Papan6' => $sprite('lantai', [], ['instVars' => [['Jatuh', 'number', 0]]]),
+
+            'Meriam7' => $sprite('meriam', [], $cannon),
+            'Peluru7' => $sprite('peluru', [['Bullet', 'Bullet']]),
+            'Digi7' => $sprite('digi'),
+            'Tembok7' => $sprite('dinding'),
+            'TeksNyawa7' => $text,
+
+            'Mobil8' => $sprite('mobil', [['Car', 'Car']]),
             'TembokJalan' => $sprite('tembok', $fixed ? [['solid', 'Solid']] : []),
 
-            'Bola5' => $sprite('bola', [['Bullet', 'Bullet']]),
-            'TeksNyawa5' => $text,
+            'Digi9' => $sprite('digi', [['EightDir', '8Direction']]),
+            'Koin9' => $sprite('koin'),
+            'TombolStart' => $sprite('kotak'),
+            'TombolUlangi' => $sprite('kotak'),
+            'TeksLayar' => $text,
+            'TeksSkor9' => $text,
+            'TeksWaktu9' => $text,
 
-            'Bola6' => $sprite('bola'),
-            'Bumper6' => $sprite('kotak'),
-            'Dinding6' => $sprite('dinding'),
-            'TeksSkor6' => $text,
-
-            'Digi7' => $sprite('digi', [['Platform', 'Platform']]),
-            'Lantai7' => $sprite('lantai', [['solid', 'Solid']]),
-            'Papan7' => $sprite('lantai', $fixed ? [['jumpthru', 'Jumpthru']] : []),
-
-            'Digi8' => $sprite('digi', $fixed ? [['Platform', 'Platform'], ['scrollto', 'ScrollTo']] : [['Platform', 'Platform']]),
-            'Lantai8' => $sprite('lantai', [['solid', 'Solid']]),
-
-            'Meriam9' => $sprite('meriam', [], ['origin' => [0.15, 0.5], 'points' => [[0.97, 0.5]]]),
-            'Peluru9' => $sprite('peluru', [['Bullet', 'Bullet']]),
-
-            'Meriam10' => $sprite('meriam', [], ['origin' => [0.15, 0.5], 'points' => [[0.97, 0.5]]]),
+            'Meriam10' => $sprite('meriam', [], $cannon),
             'Peluru10' => $sprite('peluru', [['Bullet', 'Bullet']]),
-            'Sasaran10' => $sprite('jeno'),
-            'TeksSkor10' => $text,
         ];
     }
 
@@ -116,18 +134,16 @@ final class ConstructMap
      */
     private function missions(bool $fixed): array
     {
-        return [
+        return array_merge([
             $this->coinMission($fixed, 'Misi 01', 'Misi01'),
-            $this->walkMission($fixed),
-            $this->carMission($fixed),
-            $this->wallMission($fixed),
-            $this->ballMission($fixed),
-            $this->bumperMission($fixed),
-            $this->boardMission($fixed),
+            $this->platformMission($fixed),
+            $this->animationMission($fixed),
             $this->cameraMission($fixed),
-            $this->cannonMission($fixed),
-            $this->targetMission($fixed),
-        ];
+            $this->countdownMission($fixed),
+            $this->fallingMission($fixed),
+            $this->livesMission($fixed),
+            $this->wallMission($fixed),
+        ], $this->flowMissions($fixed), [$this->cannonMission($fixed)]);
     }
 
     /**
@@ -159,104 +175,34 @@ final class ConstructMap
     /**
      * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
      */
-    private function walkMission(bool $fixed): array
+    private function platformMission(bool $fixed): array
     {
-        $move = fn (int $key, string $id, string $axis, string $sign): array => E::block(
-            [E::keyDown($key)],
-            [E::action($id, 'Tobi2', [$axis => 'Tobi2.'.strtoupper($axis).' '.$sign.' 4'])],
-        );
-
-        return $this->mission('Misi 02', 'Misi02', 'LatarRumput', 960, 540, [$this->inst('Tobi2', 480, 270, 54, 72)], [
-            E::comment('Misi: Tobi berjalan mengikuti tombol panah (4 piksel per tick).'),
-            $move(E::KEY_RIGHT, 'set-x', 'x', '+'),
-            $move(E::KEY_LEFT, 'set-x', 'x', $fixed ? '-' : '+'),
-            $move(E::KEY_UP, 'set-y', 'y', $fixed ? '-' : '+'),
-            $move(E::KEY_DOWN, 'set-y', 'y', '+'),
-        ]);
-    }
-
-    /**
-     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
-     */
-    private function carMission(bool $fixed): array
-    {
-        $car = $this->inst('Mobil3', 160, 270, 96, 48);
-        if (! $fixed) {
-            $car['behaviors'] = ['Car' => ['default-controls' => false]];
-        }
-
-        return $this->mission('Misi 03', 'Misi03', 'LatarAspal', 960, 540, [$car], [
-            E::comment('Misi: mobil bisa dikendarai dengan panah. Periksa properti perilaku Car.'),
-        ]);
-    }
-
-    /**
-     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
-     */
-    private function wallMission(bool $fixed): array
-    {
-        return $this->mission('Misi 04', 'Misi04', 'LatarAspal', 960, 540, [
-            $this->inst('Mobil4', 160, 270, 96, 48),
-            $this->inst('TembokJalan', 640, 270, 40, 320),
+        return $this->mission('Misi 02', 'Misi02', 'LatarLangit', 960, 540, [
+            $this->inst('Lantai2', 480, 528, 960, 24),
+            $this->inst('Papan2', 260, 400, 200, 24),
+            $this->inst('Papan2', 660, 300, 200, 24),
+            $this->inst('Digi2', 260, 330, 48, 78),
         ], [
-            E::comment('Misi: mobil harus berhenti di depan tembok. Periksa perilaku objek TembokJalan.'),
+            E::comment('Misi: Digi berdiri di atas platform. Periksa perilaku objek Papan2.'),
         ]);
     }
 
     /**
      * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
      */
-    private function ballMission(bool $fixed): array
+    private function animationMission(bool $fixed): array
     {
-        $ball = $this->inst('Bola5', 480, 60, 32, 32);
-        $ball['angle'] = 90;
-        $ball['behaviors'] = ['Bullet' => ['speed' => 150, 'gravity' => 500]];
+        $on = static fn (string $id, bool $inverted = false): array => E::condition($id, 'Tobi3', [], $inverted) + ['behaviorType' => 'Platform'];
+        $play = static fn (string $name): array => E::action('set-animation', 'Tobi3', ['animation' => '"'.$name.'"', 'from' => 'current-frame']);
 
-        return $this->mission('Misi 05', 'Misi05', 'LatarMalam', 960, 540, [$ball, $this->label('TeksNyawa5', 16, 12, 'Nyawa: 3')], [
-            E::comment('Misi: bola jatuh keluar layout, nyawa berkurang 1, bola kembali ke atas.'),
-            E::variable('Nyawa', 3),
-            E::block(
-                [E::isOutsideLayout('Bola5')],
-                [
-                    $fixed ? E::subtract('Nyawa', 1) : E::add('Nyawa', 1),
-                    E::action('set-position', 'Bola5', ['x' => '480', 'y' => '60']),
-                    E::setText('TeksNyawa5', '"Nyawa: " & Nyawa'),
-                ],
-            ),
-        ]);
-    }
-
-    /**
-     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
-     */
-    private function bumperMission(bool $fixed): array
-    {
-        return $this->mission('Misi 06', 'Misi06', 'LatarMalam', 960, 540, [
-            $this->inst('Bola6', 200, 100, 32, 32),
-            $this->inst('Bumper6', 480, 270, 64, 64),
-            $this->inst('Dinding6', 860, 270, 40, 200),
-            $this->label('TeksSkor6', 16, 12, 'Skor: 0'),
+        return $this->mission('Misi 03', 'Misi03', 'LatarLangit', 960, 540, [
+            $this->inst('Lantai3', 480, 528, 960, 24),
+            $this->inst('Tobi3', 200, 465, 54, 72),
         ], [
-            E::comment('Misi: bola menabrak Bumper memberi 100 poin.'),
-            E::variable('SkorBumper', 0),
-            E::block(
-                [E::onCollision('Bola6', $fixed ? 'Bumper6' : 'Dinding6')],
-                [E::add('SkorBumper', 100), E::setText('TeksSkor6', '"Skor: " & SkorBumper')],
-            ),
-        ]);
-    }
-
-    /**
-     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
-     */
-    private function boardMission(bool $fixed): array
-    {
-        return $this->mission('Misi 07', 'Misi07', 'LatarLangit', 960, 540, [
-            $this->inst('Lantai7', 480, 528, 960, 24),
-            $this->inst('Papan7', 480, 380, 200, 24),
-            $this->inst('Digi7', 480, 325, 48, 78),
-        ], [
-            E::comment('Misi: Digi berdiri di atas Papan. Periksa perilaku objek Papan7.'),
+            E::comment('Misi: animasi Tobi harus sesuai gerakannya (Idle, Walk, Jump). Jalan: panah kiri/kanan. Lompat: panah atas.'),
+            E::block([$on('is-on-floor'), $on('is-moving')], [$play($fixed ? 'Walk' : 'Jump')]),
+            E::block([$on('is-on-floor'), $on('is-moving', true)], [$play('Idle')]),
+            E::block([$on('is-on-floor', true)], [$play($fixed ? 'Jump' : 'Walk')]),
         ]);
     }
 
@@ -265,12 +211,162 @@ final class ConstructMap
      */
     private function cameraMission(bool $fixed): array
     {
-        return $this->mission('Misi 08', 'Misi08', 'LatarLangit', 2400, 540, [
-            $this->inst('Lantai8', 1200, 528, 2400, 24),
-            $this->inst('Digi8', 100, 470, 48, 78),
+        $scenery = [];
+        foreach ([300, 900, 1500, 2100] as $x) {
+            $scenery[] = $this->inst('Awan4', $x, 110 + ($x % 600) / 10, 120, 60);
+        }
+        foreach ([380, 760, 1180, 1560, 1960, 2300] as $x) {
+            $scenery[] = $this->inst('Pohon4', $x, 446, 80, 140);
+        }
+        foreach ([600, 1350, 2150] as $x) {
+            $scenery[] = $this->inst('Batu4', $x, 496, 70, 40);
+        }
+
+        return $this->mission('Misi 04', 'Misi04', 'LatarLangit', 2400, 540, [
+            $this->inst('Lantai4', 1200, 528, 2400, 24),
+            $this->inst('Digi4', 100, 470, 48, 78),
         ], [
-            E::comment('Misi: kamera mengikuti Digi. Periksa perilaku objek Digi8.'),
+            E::comment('Misi: kamera mengikuti Digi. Periksa perilaku objek Digi4.'),
+        ], true, $scenery);
+    }
+
+    /**
+     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
+     */
+    private function countdownMission(bool $fixed): array
+    {
+        $conditions = [E::everySeconds(1)];
+        if ($fixed) {
+            $conditions[] = E::compare('Waktu', E::GREATER, 0);
+        }
+
+        return $this->mission('Misi 05', 'Misi05', 'LatarMalam', 960, 540, [
+            ['type' => 'TeksWaktu5', 'x' => 16, 'y' => 12, 'w' => 400, 'h' => 60, 'text' => 'Waktu: '.($fixed ? 60 : 30), 'size' => 40],
+        ], [
+            E::comment('Misi: timer mundur dari 60 dan berhenti di 0.'),
+            E::variable('Waktu', $fixed ? 60 : 30),
+            E::block($conditions, [E::subtract('Waktu', 1), E::setText('TeksWaktu5', '"Waktu: " & Waktu')]),
         ]);
+    }
+
+    /**
+     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
+     */
+    private function fallingMission(bool $fixed): array
+    {
+        $bullet = $this->inst('Peluru6', -200, -200, 24, 24);
+        $bullet['behaviors'] = ['Bullet' => ['speed' => 600]];
+        $broken = $this->inst('Papan6', 760, 380, 180, 24);
+        $broken['collisions'] = $fixed;
+
+        return $this->mission('Misi 06', 'Misi06', 'LatarMalam', 960, 540, [
+            $this->inst('Meriam6', 80, 480, 150, 56),
+            $this->inst('Papan6', 330, 380, 180, 24),
+            $this->inst('Papan6', 540, 220, 180, 24),
+            $broken,
+            $bullet,
+        ], [
+            E::comment('Misi: platform yang terkena peluru harus jatuh. Variabel objek Jatuh = 1 berarti platform sedang jatuh.'),
+            E::block([E::onStart()], [E::destroy('Peluru6')]),
+            E::block([E::everyTick()], [E::angleToward('Meriam6', 'Mouse.X', 'Mouse.Y')]),
+            E::block([E::onClick()], [E::spawn('Meriam6', 'Peluru6', 'Main', 1)]),
+            E::block(
+                [E::onCollision('Peluru6', 'Papan6')],
+                [E::action('set-instvar-value', 'Papan6', ['instance-variable' => 'Jatuh', 'value' => '1']), E::destroy('Peluru6')],
+            ),
+            E::block(
+                [E::condition('compare-instance-variable', 'Papan6', ['instance-variable' => 'Jatuh', 'comparison' => E::EQUAL, 'value' => '1'])],
+                [E::action('set-y', 'Papan6', ['y' => 'Papan6.Y + 8'])],
+            ),
+        ]);
+    }
+
+    /**
+     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
+     */
+    private function livesMission(bool $fixed): array
+    {
+        $bullet = $this->inst('Peluru7', -200, -200, 24, 24);
+        $bullet['behaviors'] = ['Bullet' => ['speed' => 600]];
+
+        return $this->mission('Misi 07', 'Misi07', 'LatarMalam', 960, 540, [
+            $this->inst('Meriam7', 120, 400, 150, 56),
+            $this->inst('Digi7', 700, 400, 48, 78),
+            $this->inst('Tembok7', 900, 250, 40, 200),
+            $bullet,
+            $this->label('TeksNyawa7', 16, 12, 'Nyawa: 3'),
+        ], [
+            E::comment('Misi: peluru yang mengenai Digi mengurangi nyawa; di nyawa 0 Digi dihapus supaya nyawa tidak negatif (sudah disediakan). Klik layar untuk menembak.'),
+            E::variable('Nyawa', 3),
+            E::block([E::onStart()], [E::destroy('Peluru7')]),
+            E::block([E::everyTick()], [E::angleToward('Meriam7', 'Mouse.X', 'Mouse.Y')]),
+            E::block([E::onClick()], [E::spawn('Meriam7', 'Peluru7', 'Main', 1)]),
+            E::block(
+                [E::onCollision('Peluru7', $fixed ? 'Digi7' : 'Tembok7')],
+                [E::subtract('Nyawa', 1), E::destroy('Peluru7'), E::setText('TeksNyawa7', '"Nyawa: " & Nyawa')],
+            ),
+            E::block([E::compare('Nyawa', E::LESS_OR_EQUAL, 0)], [E::destroy('Digi7')]),
+        ]);
+    }
+
+    /**
+     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
+     */
+    private function wallMission(bool $fixed): array
+    {
+        return $this->mission('Misi 08', 'Misi08', 'LatarAspal', 960, 540, [
+            $this->inst('Mobil8', 160, 270, 96, 48),
+            $this->inst('TembokJalan', 640, 270, 40, 320),
+        ], [
+            E::comment('Misi: mobil harus berhenti di depan tembok. Periksa perilaku objek TembokJalan.'),
+        ]);
+    }
+
+    /**
+     * Misi 09 memakai empat layout: start, game, menang, dan kalah.
+     *
+     * @return list<array{layout: array<string, mixed>, sheet: array<string, mixed>}>
+     */
+    private function flowMissions(bool $fixed): array
+    {
+        $title = static fn (string $text, int $x, int $y, int $w): array => ['type' => 'TeksLayar', 'x' => $x, 'y' => $y, 'w' => $w, 'h' => 60, 'text' => $text, 'size' => 40];
+        $button = fn (string $type, string $caption): array => [$this->inst($type, 480, 330, 220, 70), $title($caption, 400, 305, 200)];
+
+        $coins = [];
+        foreach ([[300, 150], [420, 400], [540, 200], [660, 420], [780, 260]] as [$x, $y]) {
+            $coins[] = $this->inst('Koin9', $x, $y, 32, 32);
+        }
+
+        $start = $this->mission('Misi 09', 'Misi09', 'LatarLangit', 960, 540, array_merge([$title('GAME DIGI', 300, 150, 360)], $button('TombolStart', 'START')), [
+            E::comment('Misi: alur permainan. Layout ini adalah layar start; game ada di layout "Misi 09 Game".'),
+            E::block([E::onObjectClicked('TombolStart')], [E::goToLayout('Misi 09 Game')]),
+        ]);
+
+        $game = $this->mission('Misi 09 Game', 'Misi09Game', 'LatarRumput', 960, 540, array_merge([$this->inst('Digi9', 120, 270, 48, 78)], $coins, [
+            $this->label('TeksSkor9', 16, 12, 'Skor: 0'),
+            ['type' => 'TeksWaktu9', 'x' => 700, 'y' => 12, 'w' => 260, 'h' => 36, 'text' => 'Waktu: 12', 'size' => 24],
+        ]), [
+            E::comment('Game: kumpulkan 5 koin sebelum Waktu habis.'),
+            E::variable('SkorGame', 0),
+            E::variable('WaktuGame', 12),
+            E::block([E::onStart()], [E::set('SkorGame', 0), E::set('WaktuGame', 12), E::setText('TeksSkor9', '"Skor: " & SkorGame'), E::setText('TeksWaktu9', '"Waktu: " & WaktuGame')]),
+            E::block([E::onCollision('Digi9', 'Koin9')], [E::add('SkorGame', 1), E::destroy('Koin9'), E::setText('TeksSkor9', '"Skor: " & SkorGame')]),
+            E::block([E::everySeconds(1), E::compare('WaktuGame', E::GREATER, 0)], [E::subtract('WaktuGame', 1), E::setText('TeksWaktu9', '"Waktu: " & WaktuGame')]),
+            E::block([E::compare('SkorGame', $fixed ? E::GREATER_OR_EQUAL : E::GREATER, 5)], [E::goToLayout('Misi 09 Menang')]),
+            E::block([E::compare('WaktuGame', E::LESS_OR_EQUAL, 0)], [E::goToLayout('Misi 09 Kalah')]),
+        ], false);
+
+        $win = $this->mission('Misi 09 Menang', 'Misi09Menang', 'LatarMalam', 960, 540, array_merge([$title('KAMU MENANG!', 260, 150, 460)], $button('TombolUlangi', 'ULANGI')), [
+            E::comment('Layar menang: ULANGI kembali ke layar start.'),
+            E::block([E::onObjectClicked('TombolUlangi')], [E::goToLayout($fixed ? 'Misi 09' : 'Misi 09 Game')]),
+        ], false);
+
+        $lose = $this->mission('Misi 09 Kalah', 'Misi09Kalah', 'LatarMalam', 960, 540, array_merge([$title('KAMU KALAH', 280, 150, 420)], $button('TombolUlangi', 'ULANGI')), [
+            E::comment('Layar kalah: ULANGI langsung memulai game kembali.'),
+            E::block([E::onObjectClicked('TombolUlangi')], [E::goToLayout($fixed ? 'Misi 09 Game' : 'Misi 09')]),
+        ], false);
+
+        return [$start, $game, $win, $lose];
     }
 
     /**
@@ -278,58 +374,21 @@ final class ConstructMap
      */
     private function cannonMission(bool $fixed): array
     {
-        $bullet = $this->inst('Peluru9', -200, -200, 24, 24);
-        $bullet['behaviors'] = ['Bullet' => ['speed' => 600]];
-
-        return $this->mission('Misi 09', 'Misi09', 'LatarLangit', 960, 540, [
-            $this->inst('Meriam9', 120, 420, 150, 56),
-            $bullet,
-        ], [
-            E::comment('Misi: meriam menghadap mouse; klik untuk menembakkan Peluru dari image point 1.'),
-            E::block([E::onStart()], [E::destroy('Peluru9')]),
-            E::block(
-                [E::everyTick()],
-                [E::angleToward('Meriam9', $fixed ? 'Mouse.X' : 'Mouse.Y', $fixed ? 'Mouse.Y' : 'Mouse.X')],
-            ),
-            E::block([E::onClick()], [E::spawn('Meriam9', 'Peluru9', 'Main', 1)]),
-        ]);
-    }
-
-    /**
-     * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
-     */
-    private function targetMission(bool $fixed): array
-    {
         $bullet = $this->inst('Peluru10', -200, -200, 24, 24);
         $bullet['behaviors'] = ['Bullet' => ['speed' => 600]];
 
-        $events = [
-            E::comment('Misi: peluru kena Sasaran, keduanya hilang dan skor bertambah. Peluru yang meleset juga harus dihapus.'),
-            E::variable('SkorSasaran', 0),
-            E::block([E::onStart()], [E::destroy('Peluru10')]),
-            E::block([E::everyTick()], [E::angleToward('Meriam10', 'Mouse.X', 'Mouse.Y')]),
-            E::block([E::onClick()], [E::spawn('Meriam10', 'Peluru10', 'Main', 1)]),
-            E::block(
-                [E::onCollision('Peluru10', 'Sasaran10')],
-                array_merge(
-                    [E::add('SkorSasaran', 1), E::destroy('Sasaran10')],
-                    $fixed ? [E::destroy('Peluru10')] : [],
-                    [E::setText('TeksSkor10', '"Skor: " & SkorSasaran')],
-                ),
-            ),
-        ];
-        if ($fixed) {
-            $events[] = E::block([E::isOutsideLayout('Peluru10')], [E::destroy('Peluru10')]);
-        } else {
-            $events[] = E::comment('TODO: hapus Peluru yang keluar layout.');
-        }
-
         return $this->mission('Misi 10', 'Misi10', 'LatarLangit', 960, 540, [
-            $this->inst('Sasaran10', 740, 270, 70, 110),
-            $this->inst('Meriam10', 120, 270, 150, 56),
+            $this->inst('Meriam10', 120, 420, 150, 56),
             $bullet,
-            $this->label('TeksSkor10', 16, 12, 'Skor: 0'),
-        ], $events);
+        ], [
+            E::comment('Misi: meriam menghadap mouse; klik untuk menembakkan Peluru dari image point 1.'),
+            E::block([E::onStart()], [E::destroy('Peluru10')]),
+            E::block(
+                [E::everyTick()],
+                [E::angleToward('Meriam10', $fixed ? 'Mouse.X' : 'Mouse.Y', $fixed ? 'Mouse.Y' : 'Mouse.X')],
+            ),
+            E::block([E::onClick()], [E::spawn('Meriam10', 'Peluru10', 'Main', 1)]),
+        ]);
     }
 
     // --- Pembantu ----------------------------------------------------------------------------------
@@ -339,9 +398,12 @@ final class ConstructMap
      * @param  list<array<string, mixed>>  $events
      * @return array{layout: array<string, mixed>, sheet: array<string, mixed>}
      */
-    private function mission(string $layout, string $sheet, string $background, int $width, int $height, array $instances, array $events): array
+    private function mission(string $layout, string $sheet, string $background, int $width, int $height, array $instances, array $events, bool $withBrief = true, array $scenery = []): array
     {
-        $brief = $this->brief($layout);
+        $brief = $withBrief ? $this->brief($layout) : null;
+        $main = $withBrief
+            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -380, 'w' => 940, 'h' => 360, 'text' => $brief, 'size' => 20]])
+            : $instances;
 
         return [
             'layout' => [
@@ -350,11 +412,11 @@ final class ConstructMap
                 'height' => $height,
                 'sheet' => $sheet,
                 'layers' => [
-                    ['name' => 'Latar', 'instances' => [['type' => $background, 'x' => 0, 'y' => 0, 'w' => $width, 'h' => $height]]],
-                    ['name' => 'Main', 'instances' => array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -380, 'w' => 940, 'h' => 360, 'text' => $brief, 'size' => 20]])],
+                    ['name' => 'Latar', 'color' => self::SKY[$background] ?? [0, 0, 0], 'instances' => array_merge([['type' => $background, 'x' => 0, 'y' => 0, 'w' => $width, 'h' => $height]], $scenery)],
+                    ['name' => 'Main', 'transparent' => true, 'instances' => $main],
                 ],
             ],
-            'sheet' => E::sheet($sheet, array_merge([E::comment($brief)], $events)),
+            'sheet' => E::sheet($sheet, $withBrief ? array_merge([E::comment($brief)], $events) : $events),
         ];
     }
 

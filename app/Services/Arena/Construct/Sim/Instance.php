@@ -20,6 +20,8 @@ final class Instance
 
     public string $text = '';
 
+    public string $animation = '';
+
     public float $progress = 0.0;
 
     public float $maximum = 100.0;

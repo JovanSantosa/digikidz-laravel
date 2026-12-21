@@ -6,7 +6,7 @@ namespace App\Services\Arena\Construct;
 
 /**
  * Sepuluh misi debugging Construct 3 (dari mudah ke sulit) plus satu misi latihan. Materinya mengikuti
- * delapan pekan kelas: game koin, Cars, Pinball, DigiJump, dan Cannon. Semua misi ada dalam SATU proyek
+ * pekan kelas: game koin, Cars, Pinball, DigiJump, dan Cannon. Semua misi ada dalam SATU proyek
  * (satu layout per misi); ConstructMap membangunnya dan ConstructJudge menilainya dengan mesin tiruan.
  */
 final class ConstructMissions
@@ -16,63 +16,63 @@ final class ConstructMissions
      */
     private const META = [
         [
-            'title' => 'Koin untuk Digi', 'titleEn' => 'Coins for Digi', 'topic' => 'Tabrakan dan skor', 'level' => 'Mudah', 'layout' => 'Misi 01',
-            'goal' => 'Digi harus bisa mengambil koin! Saat Digi menabrak Koin: koinnya hilang, Digi tetap ada, dan skor (variabel SkorKoin) bertambah 10 lalu tampil di teks. Sekarang yang hilang malah Digi.',
-            'goalEn' => 'Digi must collect coins! When Digi hits a Koin: the coin disappears, Digi stays, and the score (variable SkorKoin) goes up by 10 and shows in the text. Right now Digi disappears instead.',
-            'hint' => 'Layout "Misi 01" / event sheet "Misi01"',
+            'title' => 'Mengumpulkan Koin', 'titleEn' => 'Collecting Coins', 'topic' => 'Tabrakan dan skor', 'level' => 'Mudah', 'layout' => 'Misi 01',
+            'goal' => 'Setiap kali Digi menyentuh koin, koin harus menghilang dan skor bertambah 10 poin.',
+            'goalEn' => 'Every time Digi touches a coin, the coin must disappear and the score must increase by 10 points.',
+            'hint' => 'Layout "Misi 01" / event sheet "Misi01". Variabel: SkorKoin',
         ],
         [
-            'title' => 'Jalan dengan Panah', 'titleEn' => 'Walk with arrows', 'topic' => 'Keyboard dan posisi', 'level' => 'Mudah', 'layout' => 'Misi 02',
-            'goal' => 'Tobi harus bergerak sesuai tombol panah: kanan ke kanan, kiri ke kiri, atas naik, bawah turun. Sekarang ada arah yang terbalik. (Boleh pakai event atau perilaku 8 Direction, asal Tobi mau berjalan.)',
-            'goalEn' => 'Tobi must follow the arrow keys: right goes right, left goes left, up goes up, down goes down. Right now some direction is reversed. (You may use events or the 8 Direction behavior, as long as Tobi walks.)',
+            'title' => 'Berdiri di Atas Platform', 'titleEn' => 'Standing on Platforms', 'topic' => 'Platform dan Jump-thru', 'level' => 'Mudah', 'layout' => 'Misi 02',
+            'goal' => 'Digi harus bisa berdiri di atas platform tanpa jatuh menembusnya.',
+            'goalEn' => 'Digi must be able to stand on the platforms without falling through them.',
             'hint' => 'Layout "Misi 02" / event sheet "Misi02"',
         ],
         [
-            'title' => 'Mobil Mogok', 'titleEn' => 'Broken-down car', 'topic' => 'Perilaku Car', 'level' => 'Mudah', 'layout' => 'Misi 03',
-            'goal' => 'Mobil harus bisa dikendarai! Tekan panah atas: mobil maju. Tekan panah kanan sambil maju: mobil berbelok. Sekarang mobilnya diam saja. Periksa perilaku Car-nya.',
-            'goalEn' => 'The car must be drivable! Press Up: it drives forward. Press Right while moving: it turns. Right now it just sits there. Check its Car behavior.',
-            'hint' => 'Layout "Misi 03" / objek Mobil / perilaku Car',
+            'title' => 'Animasi Karakter', 'titleEn' => 'Character Animations', 'topic' => 'Animasi dan kondisi', 'level' => 'Sedang', 'layout' => 'Misi 03',
+            'goal' => 'Animasi Tobi masih belum sesuai dengan gerakannya. Perbaiki animasi Tobi sesuai ketentuan berikut: saat berjalan → Walk; saat melompat → Jump; saat diam → Idle.',
+            'goalEn' => 'Tobi\'s animations do not match his movements. Fix Tobi\'s animations using the following rules: walking → Walk; jumping → Jump; standing still → Idle.',
+            'hint' => 'Layout "Misi 03" / event sheet "Misi03". Animasi: Idle, Walk, Jump',
         ],
         [
-            'title' => 'Tembok Jalan', 'titleEn' => 'Road wall', 'topic' => 'Perilaku Solid', 'level' => 'Mudah', 'layout' => 'Misi 04',
-            'goal' => 'Mobil tidak boleh menembus tembok di ujung jalan! Kendarai mobil terus maju: mobil harus berhenti di depan tembok. Sekarang mobilnya menembus tembok seperti hantu.',
-            'goalEn' => 'The car must not drive through the wall at the end of the road! Keep driving: it must stop in front of the wall. Right now it passes through like a ghost.',
-            'hint' => 'Layout "Misi 04" / objek TembokJalan',
+            'title' => 'Kamera Mengikuti Karakter', 'titleEn' => 'Camera Follow', 'topic' => 'Perilaku Scroll To', 'level' => 'Mudah', 'layout' => 'Misi 04',
+            'goal' => 'Kamera harus selalu mengikuti pergerakan Digi dari awal hingga akhir lintasan.',
+            'goalEn' => 'The camera must follow Digi\'s movements from the beginning to the end of the level.',
+            'hint' => 'Layout "Misi 04" / event sheet "Misi04"',
         ],
         [
-            'title' => 'Bola Jatuh', 'titleEn' => 'Falling ball', 'topic' => 'Nyawa dan layout', 'level' => 'Sedang', 'layout' => 'Misi 05',
-            'goal' => 'Pinball: kalau bola jatuh keluar layout, nyawa (variabel Nyawa, awalnya 3) berkurang 1 dan bola kembali ke atas. Sekarang nyawanya malah bertambah.',
-            'goalEn' => 'Pinball: when the ball falls out of the layout, lives (variable Nyawa, starts at 3) go down by 1 and the ball goes back to the top. Right now lives go UP.',
-            'hint' => 'Layout "Misi 05" / event sheet "Misi05"',
+            'title' => 'Hitung Mundur', 'titleEn' => 'Countdown Timer', 'topic' => 'Variabel dan waktu', 'level' => 'Sedang', 'layout' => 'Misi 05',
+            'goal' => 'Timer harus dimulai dari 60 detik dan berkurang 1 setiap detik hingga berhenti di angka 0.',
+            'goalEn' => 'The timer must start at 60 seconds and count down by 1 every second until it reaches 0.',
+            'hint' => 'Layout "Misi 05" / event sheet "Misi05". Variabel: Waktu',
         ],
         [
-            'title' => 'Bumper Pinball', 'titleEn' => 'Pinball bumper', 'topic' => 'Tabrakan antar objek', 'level' => 'Sedang', 'layout' => 'Misi 06',
-            'goal' => 'Bola yang menabrak Bumper harus memberi 100 poin (variabel SkorBumper). Menabrak dinding tidak memberi poin. Sekarang kondisinya memakai objek yang salah.',
-            'goalEn' => 'A ball hitting a Bumper must give 100 points (variable SkorBumper). Hitting the wall gives nothing. Right now the condition uses the wrong object.',
-            'hint' => 'Layout "Misi 06" / event sheet "Misi06"',
+            'title' => 'Platform Jatuh', 'titleEn' => 'Falling Platforms', 'topic' => 'Tabrakan dan variabel objek', 'level' => 'Sedang', 'layout' => 'Misi 06',
+            'goal' => 'Setiap platform yang terkena tembakan meriam harus jatuh. Periksa dan pastikan semua platform berfungsi dengan benar.',
+            'goalEn' => 'Every platform hit by a cannonball must fall. Check and make sure all platforms work correctly.',
+            'hint' => 'Layout "Misi 06" / event sheet "Misi06". Variabel objek: Jatuh',
         ],
         [
-            'title' => 'Papan Tembus Atas', 'titleEn' => 'One-way platform', 'topic' => 'Platform dan Jump-thru', 'level' => 'Sedang', 'layout' => 'Misi 07',
-            'goal' => 'Digi berdiri di atas papan melayang. Papan itu harus bisa diinjak dari atas (perilaku Jump-thru) supaya Digi tidak jatuh menembusnya. Lantai di bawah tetap harus kokoh.',
-            'goalEn' => 'Digi stands on a floating board. The board must be walkable from above (Jump-thru behavior) so Digi does not fall through. The ground below must stay solid.',
-            'hint' => 'Layout "Misi 07" / objek Papan',
+            'title' => 'Nyawa Karakter', 'titleEn' => 'Character Lives', 'topic' => 'Tabrakan dan nyawa', 'level' => 'Sedang', 'layout' => 'Misi 07',
+            'goal' => 'Setiap kali Digi terkena peluru, nyawa Digi harus berkurang 1.',
+            'goalEn' => 'Every time Digi is hit by a bullet, Digi must lose 1 life.',
+            'hint' => 'Layout "Misi 07" / event sheet "Misi07". Variabel: Nyawa',
         ],
         [
-            'title' => 'Kamera Ikut Digi', 'titleEn' => 'Camera follows Digi', 'topic' => 'Perilaku Scroll To', 'level' => 'Sedang', 'layout' => 'Misi 08',
-            'goal' => 'Levelnya panjang. Saat Digi berlari ke kanan, layar (kamera) harus ikut bergerak mengikuti Digi. Sekarang layarnya diam dan Digi keluar dari layar.',
-            'goalEn' => 'The level is long. When Digi runs right, the screen (camera) must follow. Right now the screen stays still and Digi runs off it.',
-            'hint' => 'Layout "Misi 08" / objek Digi',
+            'title' => 'Menghindari Tembok', 'titleEn' => 'Stopping at the Wall', 'topic' => 'Perilaku Solid', 'level' => 'Mudah', 'layout' => 'Misi 08',
+            'goal' => 'Mobil harus berhenti di depan tembok dan tidak boleh menembusnya, meskipun tombol panah atas (↑) terus ditekan.',
+            'goalEn' => 'The car must stop in front of the wall and must not pass through it, even when the up arrow key (↑) is held down.',
+            'hint' => 'Layout "Misi 08" / event sheet "Misi08"',
         ],
         [
-            'title' => 'Meriam Menembak', 'titleEn' => 'Cannon fire', 'topic' => 'Mouse, sudut, spawn', 'level' => 'Sulit', 'layout' => 'Misi 09',
-            'goal' => 'Meriam harus menghadap ke arah mouse. Saat layar diklik, sebuah Peluru muncul dari ujung meriam (image point 1) dan melesat ke arah mouse. Sekarang meriamnya menghadap ke arah yang salah.',
-            'goalEn' => 'The cannon must face the mouse. When you click, a Peluru appears at the cannon muzzle (image point 1) and flies toward the mouse. Right now the cannon faces the wrong way.',
-            'hint' => 'Layout "Misi 09" / event sheet "Misi09"',
+            'title' => 'Alur Permainan', 'titleEn' => 'Game Flow', 'topic' => 'Layout dan alur game', 'level' => 'Sulit', 'layout' => 'Misi 09',
+            'goal' => 'Perbaiki alur permainan sesuai ketentuan berikut: (1) saat tombol START diklik, permainan dimulai; (2) saat skor mencapai 5, tampilkan layar MENANG; (3) saat tombol ULANGI diklik di layar MENANG, kembali ke layar start / awal; (4) jika permainan berakhir sebelum skor mencapai 5, tampilkan layar KALAH; (5) saat tombol ULANGI diklik di layar KALAH, langsung mulai permainan kembali.',
+            'goalEn' => 'Fix the game flow using the following rules: (1) when the START button is clicked, the game begins; (2) when the score reaches 5, show the WIN screen; (3) when the RETRY button is clicked on the WIN screen, return to the start screen; (4) if the game ends before the score reaches 5, show the LOSE screen; (5) when the RETRY button is clicked on the LOSE screen, restart the game immediately.',
+            'hint' => 'Layout "Misi 09" (start), "Misi 09 Game", "Misi 09 Menang", "Misi 09 Kalah". Variabel: SkorGame, WaktuGame',
         ],
         [
-            'title' => 'Tembak Sasaran', 'titleEn' => 'Hit the target', 'topic' => 'Destroy dan membersihkan', 'level' => 'Sulit', 'layout' => 'Misi 10',
-            'goal' => 'Peluru yang kena Sasaran: Sasaran dan Peluru sama-sama hilang dan SkorSasaran bertambah 1. Peluru yang meleset sampai keluar layout juga harus dihapus supaya game tidak berat.',
-            'goalEn' => 'A Peluru that hits the Sasaran: both disappear and SkorSasaran goes up by 1. A Peluru that misses and leaves the layout must also be removed so the game does not slow down.',
+            'title' => 'Menembakkan Meriam', 'titleEn' => 'Firing the Cannon', 'topic' => 'Mouse, sudut, spawn', 'level' => 'Sulit', 'layout' => 'Misi 10',
+            'goal' => 'Meriam harus selalu mengarah ke kursor. Setiap kali layar diklik, satu peluru harus meluncur dari ujung meriam ke arah kursor.',
+            'goalEn' => 'The cannon must always point toward the cursor. Every time the screen is clicked, one cannonball must be fired from the tip of the cannon toward the cursor.',
             'hint' => 'Layout "Misi 10" / event sheet "Misi10"',
         ],
     ];

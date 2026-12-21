@@ -12,7 +12,7 @@ const guides = {
     save: "Setelah bug diperbaiki, simpan sebagai berkas tunggal .c3p (menu Project ▸ Save ▸ Download a copy), lalu unggah di sini.",
     walk: "Ada 10 layout misi (Misi 01 sampai Misi 10), dari mudah ke sulit. Soal tiap misi tertulis di dalam Construct 3: lihat teks \"SOAL MISI\" tepat di bawah bingkai layout (zoom out atau scroll ke bawah) dan komentar pertama di event sheet-nya.",
     noun: "Layout misi",
-    target: "Buka tiap layout \"Misi 01\" sampai \"Misi 10\": periksa event sheet-nya, properti objek, dan perilaku (Behaviors) seperti Car, Solid, Jump-thru, Scroll To, Bullet. Jangan mengganti nama layout, objek, variabel, atau event sheet.",
+    target: "Buka tiap layout \"Misi 01\" sampai \"Misi 10\" (Misi 09 punya empat layout: start, game, menang, dan kalah): periksa event sheet-nya, properti objek (misalnya Collisions), animasi, dan perilaku (Behaviors) seperti Platform, Solid, Jump-thru, Scroll To, Car, Bullet. Jangan mengganti nama layout, objek, variabel, atau event sheet.",
   },
   rbxl: {
     tool: "Roblox Studio",

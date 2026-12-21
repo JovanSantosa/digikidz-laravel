@@ -34,15 +34,15 @@ final class ConstructJudge
         foreach ($this->missions->all() as $mission) {
             $results[] = $this->run($project, (string) $mission['layout'], match ($mission['id']) {
                 0 => fn (Engine $e): ?string => $this->coins($e),
-                1 => $this->walk(...),
-                2 => $this->car(...),
-                3 => $this->wall(...),
-                4 => $this->ball(...),
-                5 => $this->bumper(...),
-                6 => $this->board(...),
-                7 => $this->camera(...),
-                8 => $this->cannon(...),
-                default => $this->target(...),
+                1 => $this->platforms(...),
+                2 => $this->animation(...),
+                3 => $this->camera(...),
+                4 => $this->countdown(...),
+                5 => $this->fallingPlatforms(...),
+                6 => $this->lives(...),
+                7 => $this->wall(...),
+                8 => $this->flow(...),
+                default => $this->cannon(...),
             });
         }
 
@@ -131,61 +131,9 @@ final class ConstructJudge
         return null;
     }
 
-    private function walk(Engine $e): ?string
-    {
-        $tobi = $this->need($e, 'Tobi2');
-        $moves = [
-            ['kanan', self::RIGHT, 1, 0],
-            ['kiri', self::LEFT, -1, 0],
-            ['atas', self::UP, 0, -1],
-            ['bawah', self::DOWN, 0, 1],
-        ];
-        foreach ($moves as [$name, $key, $dx, $dy]) {
-            $x = $tobi->x;
-            $y = $tobi->y;
-            $e->press($key);
-            $e->seconds(0.4);
-            $e->release($key);
-            $e->seconds(0.6);
-            $along = ($tobi->x - $x) * $dx + ($tobi->y - $y) * $dy;
-            $across = abs(($tobi->x - $x) * $dy) + abs(($tobi->y - $y) * $dx);
-            if ($along < 20) {
-                $other = $along < -20 ? ' Tobi malah bergerak ke arah sebaliknya.' : ' Tobi tidak bergerak.';
-
-                return 'Saat panah '.$name.' ditekan, Tobi harus bergerak ke '.$name.'.'.$other;
-            }
-            if ($across > 8) {
-                return 'Panah '.$name.' membuat Tobi bergeser ke samping juga. Periksa event-nya.';
-            }
-        }
-
-        return null;
-    }
-
-    private function car(Engine $e): ?string
-    {
-        $car = $this->need($e, 'Mobil3');
-        $x = $car->x;
-        $e->press(self::UP);
-        $e->seconds(1.5);
-        if ($car->x - $x < 60) {
-            return 'Mobil tidak maju saat panah atas ditekan. Periksa perilaku Car (properti Default controls).';
-        }
-        $angle = $car->degrees();
-        $e->press(self::RIGHT);
-        $e->seconds(0.8);
-        $e->release(self::RIGHT);
-        $e->release(self::UP);
-        if ($car->degrees() - $angle < 10) {
-            return 'Mobil tidak berbelok ke kanan saat panah kanan ditekan sambil maju.';
-        }
-
-        return null;
-    }
-
     private function wall(Engine $e): ?string
     {
-        $car = $this->need($e, 'Mobil4');
+        $car = $this->need($e, 'Mobil8');
         $wall = $this->need($e, 'TembokJalan');
         $e->press(self::UP);
         $e->seconds(6);
@@ -201,66 +149,27 @@ final class ConstructJudge
         return null;
     }
 
-    private function ball(Engine $e): ?string
+    private function platforms(Engine $e): ?string
     {
-        $ball = $this->need($e, 'Bola5');
-        $lives = $this->variable($e, 'Nyawa');
-        for ($i = 0; $i < 720 && $this->number($e->vars['Nyawa']) === $lives; $i++) {
-            $e->tick();
-        }
-        $now = $this->number($e->vars['Nyawa']);
-        if ($now === $lives) {
-            return 'Bola jatuh keluar layout tetapi Nyawa tidak berubah.';
-        }
-        if ($now > $lives) {
-            return 'Nyawa malah bertambah saat bola jatuh (jadi '.$this->show($now).'). Nyawa harus berkurang 1.';
-        }
-        if ($now !== $lives - 1) {
-            return 'Nyawa harus berkurang tepat 1 setiap bola jatuh (sekarang '.$this->show($now).').';
-        }
-        if ($ball->y > 300) {
-            return 'Setelah jatuh, bola harus kembali ke atas layout.';
+        $digi = $this->need($e, 'Digi2');
+        $boards = $e->alive('Papan2');
+        if ($boards === []) {
+            throw new SimulationException('Objek Papan2 tidak ditemukan di layout ini. Jangan menghapus atau mengganti nama objek misi.');
         }
 
-        return null;
-    }
-
-    private function bumper(Engine $e): ?string
-    {
-        $ball = $this->need($e, 'Bola6');
-        $bumper = $this->need($e, 'Bumper6');
-        $wall = $this->need($e, 'Dinding6');
-        $this->variable($e, 'SkorBumper');
-
-        $ball->x = $wall->x;
-        $ball->y = $wall->y;
-        $e->seconds(0.2);
-        if ($this->number($e->vars['SkorBumper']) !== 0.0) {
-            return 'Menabrak Dinding tidak boleh memberi poin. Poin hanya untuk tabrakan dengan Bumper.';
-        }
-        $ball->x = 200;
-        $ball->y = 100;
-        $e->seconds(0.2);
-
-        $ball->x = $bumper->x;
-        $ball->y = $bumper->y;
-        $e->seconds(0.2);
-        if ($this->number($e->vars['SkorBumper']) !== 100.0) {
-            return 'Bola menabrak Bumper harus memberi 100 poin (SkorBumper sekarang '.$this->show($e->vars['SkorBumper']).').';
+        foreach ($boards as $index => $board) {
+            $digi->x = $board->x;
+            $digi->y = $board->y - 70;
+            foreach ($digi->behaviors as $name => $behavior) {
+                $digi->behaviors[$name]['state'] = [];
+            }
+            $e->seconds(1.5);
+            if ($digi->y > $board->y - 30) {
+                return 'Digi jatuh menembus platform ke-'.($index + 1).'. Setiap platform harus bisa diinjak dari atas.';
+            }
         }
 
-        return null;
-    }
-
-    private function board(Engine $e): ?string
-    {
-        $digi = $this->need($e, 'Digi7');
-        $this->need($e, 'Papan7');
-        $e->seconds(1.5);
-        if ($digi->y > 345) {
-            return 'Digi jatuh menembus Papan. Papan harus bisa diinjak dari atas (perilaku Jump-thru).';
-        }
-        $digi->x = 100;
+        $digi->x = 880;
         $digi->y = 300;
         foreach ($digi->behaviors as $name => $behavior) {
             $digi->behaviors[$name]['state'] = [];
@@ -273,9 +182,206 @@ final class ConstructJudge
         return null;
     }
 
+    private function animation(Engine $e): ?string
+    {
+        $tobi = $this->need($e, 'Tobi3');
+        $e->seconds(1);
+        if ($tobi->animation !== 'Idle') {
+            return 'Saat Tobi diam, animasinya harus Idle (sekarang "'.$tobi->animation.'").';
+        }
+
+        $e->press(self::RIGHT);
+        $e->seconds(0.5);
+        if ($tobi->animation !== 'Walk') {
+            return 'Saat Tobi berjalan, animasinya harus Walk (sekarang "'.$tobi->animation.'").';
+        }
+        $e->release(self::RIGHT);
+        $e->seconds(1.5);
+        if ($tobi->animation !== 'Idle') {
+            return 'Setelah Tobi berhenti, animasinya harus kembali Idle (sekarang "'.$tobi->animation.'").';
+        }
+
+        $e->press(self::UP);
+        $e->seconds(0.2);
+        $e->release(self::UP);
+        $e->seconds(0.1);
+        if ($tobi->animation !== 'Jump') {
+            return 'Saat Tobi melompat, animasinya harus Jump (sekarang "'.$tobi->animation.'").';
+        }
+        $e->seconds(2);
+        if ($tobi->animation !== 'Idle') {
+            return 'Setelah mendarat, animasi Tobi harus kembali Idle (sekarang "'.$tobi->animation.'").';
+        }
+
+        return null;
+    }
+
+    private function countdown(Engine $e): ?string
+    {
+        $this->variable($e, 'Waktu');
+        $e->tick();
+        if ($this->number($e->vars['Waktu']) !== 60.0) {
+            return 'Timer harus dimulai dari 60 (sekarang '.$this->show($e->vars['Waktu']).').';
+        }
+
+        $e->seconds(10.5);
+        if ($this->number($e->vars['Waktu']) !== 50.0) {
+            return 'Timer harus berkurang 1 setiap detik: setelah 10 detik harus 50 (sekarang '.$this->show($e->vars['Waktu']).').';
+        }
+
+        $e->seconds(65);
+        $now = $this->number($e->vars['Waktu']);
+        if ($now < 0) {
+            return 'Timer tidak boleh menjadi minus (sekarang '.$this->show($now).'). Berhentikan di angka 0.';
+        }
+        if ($now !== 0.0) {
+            return 'Setelah 75 detik timer harus berhenti di 0 (sekarang '.$this->show($now).').';
+        }
+
+        return null;
+    }
+
+    private function fallingPlatforms(Engine $e): ?string
+    {
+        $boards = $e->alive('Papan6');
+        if ($boards === []) {
+            throw new SimulationException('Objek Papan6 tidak ditemukan di layout ini. Jangan menghapus atau mengganti nama objek misi.');
+        }
+        $this->need($e, 'Meriam6');
+
+        $fallen = [];
+        foreach ($boards as $index => $board) {
+            $before = [];
+            foreach ($boards as $other) {
+                $before[$other->uid] = $other->y;
+            }
+            $e->create('Peluru6', 'Main', $board->x, $board->y);
+            $e->seconds(0.5);
+
+            if ($board->y - $before[$board->uid] < 40) {
+                return 'Platform ke-'.($index + 1).' (X '.round($board->x).') terkena peluru tetapi tidak jatuh. Periksa objek dan propertinya.';
+            }
+            foreach ($boards as $other) {
+                if ($other !== $board && ! in_array($other->uid, $fallen, true) && abs($other->y - $before[$other->uid]) > 1) {
+                    return 'Hanya platform yang terkena peluru yang boleh jatuh.';
+                }
+            }
+            $fallen[] = $board->uid;
+            $board->collisions = false;
+        }
+
+        return null;
+    }
+
+    private function lives(Engine $e): ?string
+    {
+        $cannon = $this->need($e, 'Meriam7');
+        $digi = $this->need($e, 'Digi7');
+        $lives = $this->variable($e, 'Nyawa');
+
+        $problem = $this->aimAndFire($e, $cannon, 'Peluru7', $digi->x, $digi->y);
+        if ($problem !== null) {
+            return $problem;
+        }
+        $e->seconds(0.2);
+        if ($this->number($e->vars['Nyawa']) !== $lives) {
+            return 'Nyawa tidak boleh berkurang sebelum peluru mengenai Digi.';
+        }
+        $e->seconds(1.5);
+        $now = $this->number($e->vars['Nyawa']);
+        if ($now !== $lives - 1) {
+            return 'Setiap peluru mengenai Digi, Nyawa harus berkurang tepat 1 (sekarang '.$this->show($now).', seharusnya '.$this->show($lives - 1).').';
+        }
+
+        $e->moveMouse(700, 100);
+        $e->tick();
+        $e->click(700, 100);
+        $e->seconds(3);
+        if ($this->number($e->vars['Nyawa']) !== $lives - 1) {
+            return 'Peluru yang tidak mengenai Digi tidak boleh mengurangi Nyawa.';
+        }
+
+        for ($shot = 2; $shot <= $lives; $shot++) {
+            $problem = $this->aimAndFire($e, $cannon, 'Peluru7', 700, 400);
+            if ($problem !== null) {
+                return $problem;
+            }
+            $e->seconds(1.5);
+        }
+        if ($this->number($e->vars['Nyawa']) !== 0.0) {
+            return 'Setelah '.$this->show($lives).' peluru mengenai Digi, Nyawa harus 0 (sekarang '.$this->show($e->vars['Nyawa']).').';
+        }
+        if ($e->first('Digi7') !== null) {
+            return 'Saat Nyawa sudah 0, Digi harus tetap dihapus (event bawaan jangan dihapus).';
+        }
+
+        $e->moveMouse(700, 400);
+        $e->tick();
+        $e->click(700, 400);
+        $e->seconds(1.5);
+        if ($this->number($e->vars['Nyawa']) < 0) {
+            return 'Nyawa tidak boleh menjadi negatif (sekarang '.$this->show($e->vars['Nyawa']).').';
+        }
+
+        return null;
+    }
+
+    private function flow(Engine $e): ?string
+    {
+        $press = function (string $type) use ($e): void {
+            $button = $this->need($e, $type);
+            $e->click($button->x, $button->y);
+            $e->tick();
+        };
+
+        $press('TombolStart');
+        if ($e->layoutName !== 'Misi 09 Game') {
+            return 'Saat tombol START diklik, permainan harus dimulai (pindah ke layout "Misi 09 Game").';
+        }
+
+        $digi = $this->need($e, 'Digi9');
+        for ($n = 0; $n < 5; $n++) {
+            $coin = $e->alive('Koin9')[0] ?? null;
+            if ($coin === null) {
+                break;
+            }
+            $digi->x = $coin->x;
+            $digi->y = $coin->y;
+            $e->seconds(0.2);
+        }
+        $e->seconds(0.3);
+        if ($e->layoutName !== 'Misi 09 Menang') {
+            return 'Saat skor mencapai 5, layar MENANG harus tampil (skor sekarang '.$this->show($e->vars['SkorGame'] ?? 0).').';
+        }
+
+        $press('TombolUlangi');
+        if ($e->layoutName !== 'Misi 09') {
+            return 'Saat tombol ULANGI diklik di layar MENANG, permainan harus kembali ke layar start ("Misi 09").';
+        }
+
+        $press('TombolStart');
+        if ($e->layoutName !== 'Misi 09 Game') {
+            return 'Setelah kembali ke layar start, tombol START harus bisa memulai permainan lagi.';
+        }
+        $e->seconds(16);
+        if ($e->layoutName !== 'Misi 09 Kalah') {
+            return 'Jika permainan berakhir sebelum skor mencapai 5, layar KALAH harus tampil.';
+        }
+
+        $press('TombolUlangi');
+        if ($e->layoutName !== 'Misi 09 Game') {
+            return 'Saat tombol ULANGI diklik di layar KALAH, permainan harus langsung dimulai kembali (layout "Misi 09 Game").';
+        }
+        if ($this->number($e->vars['SkorGame'] ?? 0) !== 0.0) {
+            return 'Saat permainan dimulai ulang, Skor harus kembali 0.';
+        }
+
+        return null;
+    }
+
     private function camera(Engine $e): ?string
     {
-        $digi = $this->need($e, 'Digi8');
+        $digi = $this->need($e, 'Digi4');
         $e->press(self::RIGHT);
         $e->seconds(3);
         $e->release(self::RIGHT);
@@ -291,47 +397,14 @@ final class ConstructJudge
 
     private function cannon(Engine $e): ?string
     {
-        $cannon = $this->need($e, 'Meriam9');
-        $base = $e->count('Peluru9');
-        $problem = $this->aimAndFire($e, $cannon, 'Peluru9', 520, 120);
-        if ($problem !== null) {
-            return $problem;
-        }
-        if ($e->count('Peluru9') !== $base + 1) {
-            return 'Satu klik harus memunculkan tepat satu Peluru.';
-        }
-
-        return null;
-    }
-
-    private function target(Engine $e): ?string
-    {
         $cannon = $this->need($e, 'Meriam10');
-        $target = $this->need($e, 'Sasaran10');
-        $this->variable($e, 'SkorSasaran');
         $base = $e->count('Peluru10');
-
-        $problem = $this->aimAndFire($e, $cannon, 'Peluru10', $target->x, $target->y);
+        $problem = $this->aimAndFire($e, $cannon, 'Peluru10', 520, 120);
         if ($problem !== null) {
             return $problem;
         }
-        $e->seconds(1.5);
-        if ($e->count('Sasaran10') !== 0) {
-            return 'Sasaran yang tertembak harus hilang.';
-        }
-        if ($e->count('Peluru10') !== $base) {
-            return 'Peluru yang mengenai Sasaran harus ikut hilang.';
-        }
-        if ($this->number($e->vars['SkorSasaran']) !== 1.0) {
-            return 'Setiap Sasaran tertembak, SkorSasaran harus bertambah 1 (sekarang '.$this->show($e->vars['SkorSasaran']).').';
-        }
-
-        $e->moveMouse(930, 60);
-        $e->tick();
-        $e->click(930, 60);
-        $e->seconds(3);
-        if ($e->count('Peluru10') !== $base) {
-            return 'Peluru yang meleset sampai keluar layout harus dihapus (masih ada '.($e->count('Peluru10') - $base).' peluru nyasar).';
+        if ($e->count('Peluru10') !== $base + 1) {
+            return 'Satu klik harus memunculkan tepat satu Peluru.';
         }
 
         return null;

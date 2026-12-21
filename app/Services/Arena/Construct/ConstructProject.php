@@ -126,17 +126,22 @@ final class ConstructProject
                     );
                 }
                 if ($plugin === 'Sprite') {
-                    $json['animations'] = ['items' => [[
-                        'frames' => [$frame],
-                        'sid' => $sid++,
-                        'name' => 'Animation 1',
-                        'isLooping' => true,
-                        'isPingPong' => false,
-                        'repeatCount' => 1,
-                        'repeatTo' => 0,
-                        'speed' => 5,
-                    ]], 'subfolders' => []];
-                    $images['images/'.strtolower($name).'-animation 1-000.png'] = $bytes;
+                    $items = [];
+                    foreach ($type['animations'] ?? ['Animation 1' => $type['art']] as $animation => $animationArt) {
+                        [$animationBytes] = $this->art((string) $animationArt);
+                        $items[] = [
+                            'frames' => [['imageSpriteId' => $imageId++] + $frame],
+                            'sid' => $sid++,
+                            'name' => $animation,
+                            'isLooping' => true,
+                            'isPingPong' => false,
+                            'repeatCount' => 1,
+                            'repeatTo' => 0,
+                            'speed' => 5,
+                        ];
+                        $images['images/'.strtolower($name).'-'.strtolower($animation).'-000.png'] = $animationBytes;
+                    }
+                    $json['animations'] = ['items' => $items, 'subfolders' => []];
                 } else {
                     unset($frame['duration'], $frame['collisionPoly']);
                     $json['image'] = $frame;
@@ -166,8 +171,8 @@ final class ConstructProject
                     'isInitiallyInteractive' => true,
                     'isHTMLElementsLayer' => false,
                     'color' => [1, 1, 1, 1],
-                    'backgroundColor' => [0, 0, 0, 1],
-                    'isTransparent' => false,
+                    'backgroundColor' => [...($layer['color'] ?? [0, 0, 0]), 1],
+                    'isTransparent' => $layer['transparent'] ?? false,
                     'parallaxX' => 1,
                     'parallaxY' => 1,
                     'scaleRate' => 1,
@@ -270,7 +275,7 @@ final class ConstructProject
     {
         $plugin = (string) $type['plugin'];
         $properties = match ($plugin) {
-            'Sprite' => ['initially-visible' => $instance['visible'] ?? true, 'initial-animation' => 'Animation 1', 'initial-frame' => 0, 'enable-collisions' => true, 'live-preview' => false],
+            'Sprite' => ['initially-visible' => $instance['visible'] ?? true, 'initial-animation' => $instance['animation'] ?? (array_key_first($type['animations'] ?? []) ?? 'Animation 1'), 'initial-frame' => 0, 'enable-collisions' => $instance['collisions'] ?? true, 'live-preview' => false],
             'TiledBg' => ['initially-visible' => true, 'origin' => 'top-left', 'wrap-horizontal' => 'repeat', 'wrap-vertical' => 'repeat', 'image-offset-x' => 0, 'image-offset-y' => 0, 'image-scale-x' => 1, 'image-scale-y' => 1, 'image-angle' => 0, 'enable-tile-randomization' => false, 'x-random' => 1, 'y-random' => 1, 'angle-random' => 1, 'blend-margin-x' => 0.1, 'blend-margin-y' => 0.1],
             'Text' => ['text' => $instance['text'] ?? '', 'enable-bbcode' => true, 'font' => 'Arial', 'size' => $instance['size'] ?? 24, 'line-height' => 0, 'bold' => true, 'italic' => false, 'color' => $instance['color'] ?? [1, 1, 1, 1], 'horizontal-alignment' => 'left', 'vertical-alignment' => 'top', 'wrapping' => 'word', 'text-direction' => 'ltr', 'icon-set' => -1, 'initially-visible' => true, 'origin' => 'top-left', 'read-aloud' => false],
             'progressbar' => ['value' => $instance['value'] ?? 0, 'maximum' => $instance['max'] ?? 100, 'tooltip' => '', 'initially-visible' => true, 'id' => '', 'class' => ''],

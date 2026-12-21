@@ -189,6 +189,7 @@ final class Engine implements ExpressionHost
         $instance->visible = (bool) ($properties['initially-visible'] ?? true);
         $instance->collisions = (bool) ($properties['enable-collisions'] ?? true);
         $instance->text = (string) ($properties['text'] ?? '');
+        $instance->animation = (string) ($properties['initial-animation'] ?? '');
         $instance->progress = (float) ($properties['value'] ?? 0);
         $instance->maximum = (float) ($properties['maximum'] ?? 100);
 

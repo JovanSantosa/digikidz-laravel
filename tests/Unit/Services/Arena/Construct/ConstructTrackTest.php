@@ -89,19 +89,69 @@ final class ConstructTrackTest extends TestCase
 
     public function test_a_different_valid_fix_is_accepted(): void
     {
-        $steering = [
-            E::block([E::keyDown(E::KEY_UP)], [E::action('simulate-control', 'Mobil3', ['control' => 'up']) + ['behaviorType' => 'Car']]),
-            E::block([E::keyDown(E::KEY_RIGHT)], [E::action('simulate-control', 'Mobil3', ['control' => 'right']) + ['behaviorType' => 'Car']]),
-        ];
-        $bytes = $this->mutate($this->map->competition('starter'), function (array &$files) use ($steering): void {
-            $files['eventSheets/Misi03.json'] = E::sheet('Misi03', $steering);
+        $countdown = $this->mutate($this->map->competition('starter'), function (array &$files): void {
+            $files['eventSheets/Misi05.json'] = E::sheet('Misi05', [
+                E::variable('Waktu', 60),
+                E::block([E::everySeconds(1), E::compare('Waktu', E::GREATER_OR_EQUAL, 1)], [E::subtract('Waktu', 1)]),
+            ]);
         });
-        $this->assertTrue($this->track->assess($bytes, 2)['ok']);
+        $this->assertTrue($this->track->assess($countdown, 4)['ok']);
 
-        $faster = $this->mutate($this->map->competition('solution'), function (array &$files): void {
-            $files['eventSheets/Misi02.json'] = str_replace('+ 4', '+ 6', str_replace('- 4', '- 6', $files['eventSheets/Misi02.json']));
+        $steering = $this->mutate($this->map->competition('starter'), function (array &$files): void {
+            $files['eventSheets/Misi08.json'] = E::sheet('Misi08', [
+                E::block([E::keyDown(E::KEY_UP)], [E::action('simulate-control', 'Mobil8', ['control' => 'up']) + ['behaviorType' => 'Car']]),
+            ]);
+            $files['objectTypes/TembokJalan.json'] = str_replace('"behaviorTypes": []', '"behaviorTypes": [{"behaviorId": "solid", "name": "Solid", "sid": 1}]', $files['objectTypes/TembokJalan.json']);
         });
-        $this->assertTrue($this->track->assess($faster, 1)['ok']);
+        $this->assertTrue($this->track->assess($steering, 7)['ok']);
+    }
+
+    public function test_falling_platform_mission_fails_while_one_platform_ignores_collisions(): void
+    {
+        $starter = $this->track->assess($this->map->competition('starter'), 5);
+        $this->assertFalse($starter['ok']);
+        $this->assertStringContainsString('tidak jatuh', $starter['note']);
+
+        $fixed = $this->mutate($this->map->competition('starter'), function (array &$files): void {
+            $files['layouts/Misi 06.json'] = str_replace('"enable-collisions": false', '"enable-collisions": true', $files['layouts/Misi 06.json']);
+        });
+        $this->assertTrue($this->track->assess($fixed, 5)['ok']);
+    }
+
+    public function test_lives_mission_ships_the_remove_at_zero_lives_event_in_the_starter(): void
+    {
+        $sheet = (string) $this->openZip($this->map->competition('starter'))->getFromName('eventSheets/Misi07.json');
+        $this->assertStringContainsString('"objectClass": "Digi7"', $sheet);
+        $this->assertStringContainsString('"id": "destroy"', $sheet);
+        $this->assertFalse($this->track->assess($this->map->competition('starter'), 6)['ok']);
+        $this->assertTrue($this->track->assess($this->map->competition('solution'), 6)['ok']);
+    }
+
+    public function test_game_flow_mission_checks_every_screen_transition(): void
+    {
+        $starter = $this->track->assess($this->map->competition('starter'), 8);
+        $this->assertFalse($starter['ok']);
+        $this->assertStringContainsString('MENANG', $starter['note']);
+
+        $onlyScore = $this->mutate($this->map->competition('starter'), function (array &$files): void {
+            $files['eventSheets/Misi09Game.json'] = str_replace('"comparison": 4', '"comparison": 5', $files['eventSheets/Misi09Game.json']);
+        });
+        $retry = $this->track->assess($onlyScore, 8);
+        $this->assertFalse($retry['ok']);
+        $this->assertStringContainsString('ULANGI', $retry['note']);
+    }
+
+    public function test_animation_mission_names_the_wrong_animation(): void
+    {
+        $result = $this->track->assess($this->map->competition('starter'), 2);
+
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('Walk', $result['note']);
+        $zip = $this->openZip($this->map->competition('solution'));
+        foreach (['idle', 'walk', 'jump'] as $animation) {
+            $this->assertNotFalse($zip->locateName("images/tobi3-{$animation}-000.png"), $animation);
+        }
+        $zip->close();
     }
 
     public function test_a_fix_that_only_looks_right_is_still_rejected(): void
@@ -156,14 +206,17 @@ final class ConstructTrackTest extends TestCase
 
     public function test_uses_the_course_event_vocabulary(): void
     {
-        $sheet = json_decode((string) $this->openZip($this->map->competition('solution'))->getFromName('eventSheets/Misi10.json'), true);
+        $zip = $this->openZip($this->map->competition('solution'));
         $ids = [];
-        array_walk_recursive($sheet, static function ($value, $key) use (&$ids): void {
-            if ($key === 'id') {
-                $ids[$value] = true;
-            }
-        });
-        foreach (['on-collision-with-another-object', 'spawn-another-object', 'set-angle-toward-position', 'is-outside-layout', 'destroy'] as $id) {
+        foreach (['Misi06', 'Misi10'] as $sheetName) {
+            $sheet = json_decode((string) $zip->getFromName("eventSheets/{$sheetName}.json"), true);
+            array_walk_recursive($sheet, static function ($value, $key) use (&$ids): void {
+                if ($key === 'id') {
+                    $ids[$value] = true;
+                }
+            });
+        }
+        foreach (['on-collision-with-another-object', 'spawn-another-object', 'set-angle-toward-position', 'set-instvar-value', 'destroy'] as $id) {
             $this->assertArrayHasKey($id, $ids);
         }
     }

@@ -871,6 +871,9 @@ final class EventRunner
 
                 return;
             case 'set-animation':
+                $i->animation = Expression::text($this->value($a, 'animation'));
+
+                return;
             case 'set-animation-frame':
             case 'set-animation-speed':
             case 'stop-animation':
@@ -1056,7 +1059,7 @@ final class EventRunner
             case 'maximum':
                 return $i->maximum;
             case 'animationname':
-                return 'Animation 1';
+                return $i->animation;
         }
         if (array_key_exists($name, $i->vars)) {
             return $i->vars[$name];

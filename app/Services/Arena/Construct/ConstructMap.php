@@ -401,8 +401,9 @@ final class ConstructMap
     private function mission(string $layout, string $sheet, string $background, int $width, int $height, array $instances, array $events, bool $withBrief = true, array $scenery = []): array
     {
         $brief = $withBrief ? $this->brief($layout) : null;
+        $boxHeight = $withBrief ? $this->briefHeight((string) $brief, 940, 20) : 0;
         $main = $withBrief
-            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -380, 'w' => 940, 'h' => 360, 'text' => $brief, 'size' => 20]])
+            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -$boxHeight - 20, 'w' => 940, 'h' => $boxHeight, 'text' => $brief, 'size' => 20]])
             : $instances;
 
         return [
@@ -418,6 +419,20 @@ final class ConstructMap
             ],
             'sheet' => E::sheet($sheet, $withBrief ? array_merge([E::comment($brief)], $events) : $events),
         ];
+    }
+
+    /**
+     * Tinggi kotak teks soal menurut panjang teksnya: soal panjang diberi ruang lebih, soal pendek lebih rendah.
+     */
+    private function briefHeight(string $text, int $width, int $size): int
+    {
+        $perLine = max(1, (int) floor($width / ($size * 0.56)));
+        $lines = 0;
+        foreach (explode("\n", $text) as $paragraph) {
+            $lines += max(1, (int) ceil(mb_strlen($paragraph) / $perLine));
+        }
+
+        return (int) ($lines * $size * 1.3) + 30;
     }
 
     /**

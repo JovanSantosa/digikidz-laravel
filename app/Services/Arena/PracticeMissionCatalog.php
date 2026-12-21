@@ -48,7 +48,7 @@ final class PracticeMissionCatalog extends MissionCatalog
             ['Geser Kanan', 'Move Right', 'robot', 'Setiap kali panah kanan ditekan, robot harus bergeser 20 langkah ke kanan.', 'Each time you press the right arrow, move the robot 20 steps to the right.', 'kanan', [$change('x', -20)]],
             ['Geser Kiri', 'Move Left', 'robot', 'Saat bendera hijau diklik, robot harus bergeser 15 langkah ke kiri.', 'When the green flag is clicked, move the robot 15 steps to the left.', 'bendera', [$change('x', 15)]],
             ['Ganti Kostum', 'Change Costume', 'star', 'Setiap kali spasi ditekan, kostum harus berganti ke kostum berikutnya.', 'Each time you press space, switch to the next costume.', 'spasi', [$set('kostum', 1)]],
-            ['Naik ke Atas', 'Go Up', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 10 langkah (sumbu y).', 'Each time you press the up arrow, move the rocket up 10 steps (y axis).', 'atas', [$change('x', 10)]],
+            ['Naik ke Atas', 'Go Up', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 10 langkah.', 'Each time you press the up arrow, move the rocket up 10 steps.', 'atas', [$change('x', 10)]],
             ['Mulai dari Skor 0', 'Start at Score 0', 'flag', 'Saat bendera hijau diklik, skor harus selalu menjadi 0.', 'When the green flag is clicked, the score (skor) must always become 0.', 'bendera', [$change('skor', 0)]],
         ];
 

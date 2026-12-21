@@ -99,8 +99,8 @@ final class RobloxMissions
     private const PRACTICE_SET = [
         [
             'title' => 'Ubah Warna', 'titleEn' => 'Change the Colour', 'slug' => 'Latihan1_UbahWarna',
-            'goal' => 'Saat Tombol disentuh, Balok harus berubah menjadi warna Red (merah).',
-            'goalEn' => 'When the Tombol is touched, the Balok must turn Red.',
+            'goal' => 'Saat Tombol disentuh, Balok harus berubah menjadi warna Really red (merah menyala).',
+            'goalEn' => 'When the Tombol is touched, the Balok must turn Really red.',
             'hint' => 'Tombol / SkripTombol',
         ],
         [
@@ -159,7 +159,7 @@ local house = H.house()
 local tombol, balok = H.need(house, "Tombol"), H.need(house, "Balok")
 H.touch(tombol, H.character().LeftFoot)
 H.advance(0.2)
-H.check(string.lower(balok.BrickColor.Name) == "bright red", "Setelah Tombol disentuh, Balok harus berwarna Red (merah).")
+H.check(string.lower(balok.BrickColor.Name) == "really red", "Setelah Tombol disentuh, Balok harus berwarna Really red (merah menyala).")
 LUA,
             1 => <<<'LUA'
 H.boot()
@@ -554,7 +554,7 @@ local balok = tombol.Parent.Balok
 tombol.Touched:Connect(function(hit)
 	balok.BrickColor = BrickColor.new("@@1@@")
 end)
-LUA, $fixed, [['Rd', 'Red']]);
+LUA, $fixed, [['Rd', 'Really red']]);
 
         return [
             RobloxNodes::part('Tombol', $plot->pos(0, 0.8, 4), [5.0, 1.2, 5.0], [90, 200, 120], 'SmoothPlastic', [], [

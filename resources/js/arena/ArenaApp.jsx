@@ -15,7 +15,7 @@ const guideCopy={
   steps:[
    ["Coba latihan","Seret balok dari palet kiri ke area skrip, lalu uji di panggung. Gunakan bendera hijau atau tombol yang diminta oleh misi. Waktu latihan bebas."],
    ["Masuk dengan kode peserta","Gunakan kode dari panitia. Periksa nama dan batas waktumu sebelum menyiapkan editor. Setelah editor siap, tekan Mulai timer dan kerjakan. Hitung mundur tetap berjalan saat halaman ditutup."],
-   ["Perbaiki 10 misi","Baca target, ubah blok, lalu uji skrip. Jawaban tersimpan otomatis dan misi boleh dikerjakan dalam urutan apa pun."],
+   ["Perbaiki 10 misi","Baca target, ubah blok, lalu uji skrip. Jawaban tersimpan otomatis dan misi dikerjakan berurutan. Setelah menekan Misi berikutnya, misi sebelumnya terkunci dan tidak bisa dibuka lagi."],
    ["Kumpulkan hasil","Kumpulkan lebih awal untuk mencatat durasi aktualmu. Saat waktu habis, sistem menilai jawaban tersimpan secara otomatis. Jumlah benar menentukan peringkat, lalu waktu tercepat jika skor sama."]
   ],
   ack:"Mengerti"
@@ -25,7 +25,7 @@ const guideCopy={
   steps:[
    ["Try practice","Drag blocks from the left palette into the scripts area and test them on the stage. Use the green flag or the key named in the mission. Practice is untimed."],
    ["Enter your participant code","Use the code from the organizers. Check your name and time limit before opening the editor. When it is ready, select Start timer and begin. The countdown continues if you close the page."],
-   ["Debug 10 missions","Read each goal, edit the blocks, and test your script. Answers save automatically. You can solve the missions in any order."],
+   ["Debug 10 missions","Read each goal, edit the blocks, and test your script. Answers save automatically. Missions go in order. Once you select Next mission, the previous one is locked and cannot be reopened."],
    ["Submit your answers","Submit early to record your finish time. When time runs out, your saved answers are graded automatically. Rankings use the number of correct answers, then the fastest time to break ties."]
   ],
   ack:"Got it"
@@ -198,7 +198,7 @@ export default function App(){
     screenTo(r.finished?"result":"file");sm(null);scrollTop();
     return;
    }
-   updateRow(r);openMission(Math.max(0,missions.findIndex(m=>!r.answers[m.id])),r);
+   updateRow(r);openMission(r.currentMission||0,r);
    setNativeReady(false);
    setTutorialDone(false);
    if(r.started)localStorage.setItem("arena-code",r.code);
@@ -213,7 +213,7 @@ export default function App(){
    updateRow(r);screenTo(r.finished?"result":"race");scrollTop();
   }catch(e){ser(e.message)}finally{sb(false)}
  }
- function enter(){if(isFileTrack(entry)&&entry.started){screenTo(entry.finished?"result":"file");sm(null);scrollTop();return}if(entry?.started){if(entry.finished)screenTo("result");else{openMission(Math.max(0,missions.findIndex(m=>!entry.answers[m.id])));screenTo("race")}sm(null);scrollTop()}else popup("join")}
+ function enter(){if(isFileTrack(entry)&&entry.started){screenTo(entry.finished?"result":"file");sm(null);scrollTop();return}if(entry?.started){if(entry.finished)screenTo("result");else{openMission(entry.currentMission||0);screenTo("race")}sm(null);scrollTop()}else popup("join")}
  function demo(){setNativeReady(false);sp(fresh(practice));sDemo("");screenTo("demo");sm(null);scrollTop()}
  function edit(editor){
   if(screen==="race" && (row.current.finished || performance.now()+offset.current>=row.current.deadline))return;
@@ -224,10 +224,17 @@ export default function App(){
    delay.current=setTimeout(()=>safeSave(),Math.min(wait,Math.max(0,row.current.deadline-(performance.now()+offset.current)-1000)));
   }
  }
- async function switchMission(i){
-  if(busy||i===idx)return;
+ async function advanceMission(){
+  if(busy)return;
   sb(true);ser("");
-  try{if(await flushAndSave())openMission(i);}
+  try{
+   if(await flushAndSave()){
+    const r=await api("advance",{code:row.current.code,revision:row.current.revision});
+    updateRow(r);sm(null);
+    if(!r.finished)openMission(r.currentMission);
+    scrollTop();
+   }
+  }catch(e){ser(e.message)}
   finally{sb(false);}
  }
  async function commitAndSave(){
@@ -292,12 +299,12 @@ export default function App(){
  {waitingResult&&<main className="content"><div className="workPanel result"><h1>Waktu habis</h1><p>Jawaban yang tersimpan hingga batas waktu dihitung. Mengambil hasil dari server…</p></div></main>}
  {screen==="file"&&!waitingResult&&entry?.trackInfo&&<Suspense fallback={<div className="content"><p className="muted">Memuat arena…</p></div>}><FileTrackArena entry={entry} clock={entry.started!==null&&<RaceClock deadline={entry.deadline} offsetRef={offset}/>} onEntry={updateRow} onFinish={finishFileTrack} onLeave={()=>go("home")}/></Suspense>}
  {(preparing||screen==="demo"||(screen==="race"&&!waitingResult))&&<main className="content studio-page"><button type="button" className="back" onClick={()=>go("home")}>‹ Kembali ke arena</button><div className="sectionLine editorHead"><div><span className="eyebrow"><Bug/>{preparing?"PERSIAPAN LOMBA":screen==="demo"?"LATIHAN BEBAS":"MISI "+pad(idx+1)+" / 10"}</span><h1>{preparing?"Siapkan editor":<>{primaryTitle}<span className="titleSub" lang={isScratchEn?"id":"en"}> ({secondaryTitle})</span></>}</h1></div>{screen==="race"&&<RaceClock deadline={entry.deadline} offsetRef={offset}/>}</div>
- {screen==="race"&&<div className="missionNav" aria-label="Pilih misi">{missions.map((m,i)=><button type="button" aria-label={"Misi "+(i+1)} aria-pressed={idx===i} key={i} disabled={busy} onClick={()=>switchMission(i)}>{pad(i+1)} {entry.answers[i]&&<Check size={12}/>}</button>)}</div>}
+ {screen==="race"&&<div className="missionNav" aria-label="Pilih misi">{missions.map((m,i)=><button type="button" aria-label={"Misi "+(i+1)} aria-pressed={idx===i} aria-current={idx===i?"step":undefined} key={i} disabled title={i<idx?"Sudah dilewati":i>idx?"Belum dibuka":"Misi aktif"} className={i<idx?"done":i>idx?"ahead":""}>{pad(i+1)} {i<idx&&<Check size={12}/>}</button>)}</div>}
  {preparing&&<div className="prepare-action" data-tour="start"><p>{!tutorialDone?"Ikuti panduan cara pengerjaan terlebih dahulu sebelum memulai lomba.":nativeReady?"Editor siap.":"Menyiapkan editor Scratch…"} Timer {entry.limitMinutes} menit mulai saat kamu menekan tombol di bawah.</p><div className="actions"><button type="button" className="primary" disabled={!nativeReady||!tutorialDone||busy} onClick={start}><Play/>{busy?"Memulai…":"Mulai timer dan kerjakan"}</button>{tutorialDone&&<button type="button" className="secondary" disabled={busy} onClick={()=>setTutorialDone(false)}>Lihat ulang tutorial</button>}</div></div>}
  {preparing?<PrepareWorkspacePreview limitMinutes={entry.limitMinutes}><ScratchStudio key="prepare-practice" locked={false} mission={practice} program={fresh(practice)} code={entry?.code} status="Mode tutorial (contoh latihan)" edit={edit} controller={controller} onReady={setNativeReady} scratchLocale={scratchLocale} onScratchLocaleChange={changeScratchLocale}/></PrepareWorkspacePreview>:<div className="studioLayout"><div className="studioMain"><ScratchStudio key={(screen==="demo"?"demo":"lomba")+mission.id} locked={false} mission={mission} program={program} code={entry?.code} status={screen==="demo"?"Mode latihan":status} edit={edit} controller={controller} onReady={setNativeReady} scratchLocale={scratchLocale} onScratchLocaleChange={changeScratchLocale}/></div><aside className="studioAside" aria-label="Soal misi"><div className="brief"><Flag/><div><b>Target misi</b><p className="briefPrimary" lang={isScratchEn?"en":"id"}>{primaryGoal}</p><p className="briefSub" lang={isScratchEn?"id":"en"}><span className="briefBadge">{isScratchEn?"Indonesia":"English"}</span>{secondaryGoal}</p></div></div></aside></div>}
  {preparing&&<SpotlightTour active={!tutorialDone} onComplete={()=>setTutorialDone(true)}/>}
  {screen==="race"&&entry.answers[idx]?.note&&<p className="notice">{entry.answers[idx].note}</p>}
-  {!preparing&&<div className="workBar">{screen==="demo"?<><button type="button" className="secondary" disabled={!nativeReady} onClick={()=>{const result=judgePractice(controller.current.getProject());sDemo(result.ok?"Benar! Robot maju 15 langkah ke kanan.":result.note||"Belum tepat. Periksa pemicu, arah, dan jarak gerak robot.")}}>Cek latihan</button><button type="button" className="primary" onClick={enter}><Play/>Masuk lomba</button></>:<><div className="save-control"><SaveStatusBadge status={status}/><button type="button" className="secondary save-btn" disabled={busy||!nativeReady} onClick={commitAndSave}><Save size={16}/>{status.startsWith("Menyimpan")?"Menyimpan…":"Simpan"}</button></div><div className="workBar-nav">{idx<9&&<button type="button" className="primary" disabled={busy} onClick={()=>switchMission(idx+1)}>Misi berikutnya <ArrowRight size={16}/></button>}<button type="button" className={idx===9?"primary":"finishBtn"} disabled={busy} onClick={()=>popup("finish")}><Flag size={16}/>Selesai lomba</button></div></>}</div>}
+  {!preparing&&<div className="workBar">{screen==="demo"?<><button type="button" className="secondary" disabled={!nativeReady} onClick={()=>{const result=judgePractice(controller.current.getProject());sDemo(result.ok?"Benar! Robot maju 15 langkah ke kanan.":result.note||"Belum tepat. Periksa pemicu, arah, dan jarak gerak robot.")}}>Cek latihan</button><button type="button" className="primary" onClick={enter}><Play/>Masuk lomba</button></>:<><div className="save-control"><SaveStatusBadge status={status}/><button type="button" className="secondary save-btn" disabled={busy||!nativeReady} onClick={commitAndSave}><Save size={16}/>{status.startsWith("Menyimpan")?"Menyimpan…":"Simpan"}</button></div><div className="workBar-nav">{idx<9&&<button type="button" className="primary" disabled={busy} onClick={()=>popup("next")}>Misi berikutnya <ArrowRight size={16}/></button>}<button type="button" className={idx===9?"primary":"finishBtn"} disabled={busy} onClick={()=>popup("finish")}><Flag size={16}/>Selesai lomba</button></div></>}</div>}
  {demoMsg&&<p className="notice" aria-live="polite">{demoMsg}</p>}
  </main>}
  {screen==="result"&&entry?.finished&&<main className="content"><div className="workPanel result"><span className="trophy"><Trophy size={42}/></span><span className="eyebrow">HASIL LOMBA</span><h1>{entry.timedOut?"Waktu habis":"Lomba selesai!"}</h1><p>{entry.name}, {entry.timedOut?"jawaban terakhir yang tersimpan sudah dinilai otomatis.":"jawabanmu sudah tercatat."}</p><div className="resultStats"><div><b>{entry.score}/{resultMissions.length}</b><small>Misi benar</small></div><div><b>{duration(entry.finished-entry.started)}</b><small>Total waktu</small></div></div><div className="resultsList">{resultMissions.map((m,i)=><div key={i}><span>{pad(i+1)} · {m.title}</span><b className={entry.checks[i]?"yes":""}>{entry.checks[i]?"Benar":"Belum benar"}</b></div>)}</div><button type="button" className="secondary" onClick={()=>{localStorage.removeItem("arena-code");se(null);row.current=null;sc("");go("home")}}>Keluar dari sesi peserta</button></div></main>}
@@ -306,6 +313,7 @@ export default function App(){
  {modal==="join"&&<Modal title={candidate?"Konfirmasi peserta":"Masuk ke arena"} close={()=>{if(!busy)sm(null)}}><form onSubmit={e=>{e.preventDefault();candidate?prepare():checkCode()}}>
  {candidate?<><div className="participantInfo"><strong>{candidate.name}</strong><code>{candidate.code}</code></div><p>Batas waktu <b>{candidate.limitMinutes} menit</b>. {candidate.finished?"Hasil lombamu sudah tersedia.":candidate.started?"Timer sudah berjalan sejak pertama kali kamu masuk lomba.":isFileTrack(candidate)?"Kamu mengikuti track "+(candidate.trackInfo?.label||candidate.track)+". Siapkan aplikasinya dan coba latihan terlebih dahulu. Waktu terus berjalan meski halaman ditutup setelah timer dimulai.":"Siapkan editor terlebih dahulu. Setelah blok siap, kamu bisa memulai timer. Waktu terus berjalan meski halaman ditutup."} {!candidate.finished&&(isFileTrack(candidate)?"Saat waktu habis, berkas terakhir yang sudah diunggah dinilai otomatis.":"Saat waktu habis, jawaban yang tersimpan dinilai otomatis.")}</p>{!candidate.finished&&!isFileTrack(candidate)&&<ScratchLanguagePicker className="modalScratchLang" value={scratchLocale} onChange={changeScratchLocale}/>}</>:<><p>Masukkan kode dari panitia untuk memeriksa nama dan batas waktumu.</p><label>Kode peserta<input autoFocus autoComplete="off" spellCheck="false" required value={code} onChange={e=>sc(e.target.value.toUpperCase())} placeholder="Misalnya T1C01"/></label></>}
  {error&&<p className="error" role="alert">{error}</p>}<div className="actions"><button className="primary" disabled={busy||!code.trim()}><Play/>{busy?"Memuat…":!candidate?"Periksa kode":candidate.finished?"Lihat hasil":candidate.started?"Lanjutkan lomba":isFileTrack(candidate)?"Siapkan lomba":"Siapkan editor"}</button>{candidate&&<button type="button" className="secondary" disabled={busy} onClick={()=>{setCandidate(null);ser("")}}>Ganti kode</button>}</div></form></Modal>}
+ {modal==="next"&&screen==="race"&&!waitingResult&&<Modal title="Lanjut ke misi berikutnya?" close={()=>{if(!busy)sm(null)}}><p>Setelah lanjut, Misi {pad(idx+1)} terkunci dan tidak bisa dibuka atau diubah lagi.</p>{error&&<p className="error" role="alert">{error}</p>}<div className="actions"><button type="button" className="primary" disabled={busy} onClick={advanceMission}>Ya, lanjut</button><button type="button" className="secondary" disabled={busy} onClick={()=>sm(null)}>Kembali</button></div></Modal>}
  {modal==="finish"&&screen==="race"&&!waitingResult&&<Modal title="Kumpulkan jawaban?" close={()=>{if(!busy)sm(null)}}><p>{new Set([...Object.keys(entry.answers),...(dirty.current?[String(idx)]:[])]).size} dari 10 misi sudah diedit. Setelah dikumpulkan, timer berhenti dan jawaban terkunci.</p>{error&&<p className="error" role="alert">{error}</p>}<div className="actions"><button type="button" className="primary" disabled={busy} onClick={finish}>Ya, kumpulkan</button><button type="button" className="secondary" disabled={busy} onClick={()=>sm(null)}>Kembali</button></div></Modal>}
  </>
 }

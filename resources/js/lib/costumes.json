@@ -9,5 +9,18 @@
   "bolt-sprite.png": "65982bd3d8be6fcbb7558d830b8244e1",
   "robot-sprite.png": "790de01588bde259ef25e8dbcbefc91f",
   "portal-sprite.png": "3492459db86161c3ef287c443a97d126",
-  "backdrop.svg": "a545d77e83de587b5bc51cfcf2d18d94"
+  "backdrop.svg": "a545d77e83de587b5bc51cfcf2d18d94",
+  "scenario/kirby.svg": "3df4fcab9d04d9acd087a91b5730c253",
+  "scenario/sword-kirby.svg": "77d5a3d6ce95cd40340971e3a279c114",
+  "scenario/hammer-kirby.svg": "210326b4573292f53a7db4c0b38da294",
+  "scenario/pedang.svg": "e61fc41e80f3fee37001cef0c2cbe70d",
+  "scenario/palu.svg": "a31a8be76eda53ed17ef301413d71e89",
+  "scenario/tombol.svg": "67b6996c2fa31d98f3e3d7283ed54114",
+  "scenario/start.svg": "4cc272285f91b88df73d49894cc9d83f",
+  "scenario/arena.svg": "12db630cfb8f7935a504b104d62fdc7f",
+  "scenario/gameover.svg": "cd5f687edfde66da59741c0f8f80f877",
+  "scenario/gamewin.svg": "aa2919aa5a95d5a5249774eaf9b57feb",
+  "scenario/pintu-tertutup.svg": "32aa0f8e8c26ca05203e699558d91403",
+  "scenario/pintu-terbuka.svg": "5f34e15de2416950f294aa6d440c456d",
+  "scenario/penjaga.svg": "5ada836631b28a95015d040fd93b14bb"
 }

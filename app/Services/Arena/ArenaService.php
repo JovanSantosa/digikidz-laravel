@@ -6,6 +6,7 @@ namespace App\Services\Arena;
 
 use App\Exceptions\ArenaException;
 use App\Models\Entry;
+use App\Services\Arena\Vm\ScratchVmJudge;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +23,7 @@ final class ArenaService
         private readonly ScratchJudge $scratchJudge,
         private readonly RosterParser $rosterParser,
         private readonly TrackRegistry $tracks,
+        private readonly ScratchVmJudge $vmJudge,
     ) {}
 
     public function nowMs(): int
@@ -86,6 +88,11 @@ final class ArenaService
             'track' => $row->track,
         ];
 
+        if ($this->tracks->file($row->track) === null) {
+            $payload['currentMission'] = $row->current_mission;
+            $payload['missionTimes'] = $this->missionTimes($row);
+        }
+
         if ($includeAnswers) {
             $answers = is_array($row->answers) ? $row->answers : [];
             $fileTrack = $this->tracks->file($row->track);
@@ -115,7 +122,7 @@ final class ArenaService
     {
         $now = $this->nowMs();
         $rows = Entry::query()
-            ->select(['code', 'name', 'track', 'limit_minutes', 'started', 'finished', 'revision', 'score', 'checks', 'answers'])
+            ->select(['code', 'name', 'track', 'limit_minutes', 'started', 'finished', 'revision', 'score', 'checks', 'answers', 'current_mission', 'mission_times'])
             ->get();
 
         $missions = $this->catalog->missions();
@@ -334,13 +341,16 @@ final class ArenaService
         if ($this->catalog->find($missionId) === null) {
             throw new ArenaException('Misi tidak valid.');
         }
+        $this->ensureCurrentMission($row, $missionId);
 
         $project = $this->sb3Reader->read($bytes);
-        $result = $this->scratchJudge->assessScratch(
-            $project,
-            $this->grader->solution($missionId),
-            $this->catalog->usesTrace($missionId),
-        );
+        $result = ScratchVmJudge::handles($missionId)
+            ? $this->vmJudge->assess($missionId, $project)
+            : $this->scratchJudge->assessScratch(
+                $project,
+                $this->grader->solution($missionId),
+                $this->catalog->usesTrace($missionId),
+            );
 
         $disk = Storage::disk($this->diskName());
         $uploaded = 'projects/'.$row->code.'/'.$missionId.'/'.Str::uuid()->toString().'.sb3';
@@ -406,6 +416,12 @@ final class ArenaService
         $mission = $this->catalog->find($missionId);
         if ($mission === null) {
             throw new ArenaException('Misi tidak valid.');
+        }
+
+        $this->ensureCurrentMission($row, $missionId);
+
+        if (ScratchVmJudge::handles($missionId)) {
+            throw new ArenaException('Misi ini dikerjakan di editor Scratch penuh.');
         }
 
         if (! $this->catalog->valid($mission, $program)) {
@@ -582,6 +598,47 @@ final class ArenaService
     }
 
     /**
+     * Pindah ke misi berikutnya. Peserta Scratch hanya bisa maju: misi yang sudah dilewati terkunci,
+     * dan waktu masuk setiap misi dicatat.
+     *
+     * @return array<string, mixed>
+     */
+    public function advanceMission(string $rawCode, int $revision): array
+    {
+        $row = $this->findOrFail($rawCode);
+        $this->ensureScratchTrack($row);
+        $now = $this->nowMs();
+        $this->ensureActiveAttempt($row, $revision, $now);
+
+        if ($row->finished !== null || $now >= $this->deadline($row)) {
+            return $this->display($row, $now);
+        }
+
+        $next = $row->current_mission + 1;
+        if ($next >= count($this->catalog->missions())) {
+            throw new ArenaException('Ini misi terakhir. Kumpulkan jawabanmu untuk mengakhiri lomba.');
+        }
+
+        $times = is_array($row->mission_times) ? $row->mission_times : [];
+        $times[$next] = $now;
+
+        $affected = $this->guardedUpdate($row->code, $revision, $now, [
+            'current_mission' => $next,
+            'mission_times' => json_encode((object) $times),
+        ]);
+
+        if ($affected === 0) {
+            return $this->resolveConflict($row->code);
+        }
+
+        $row->current_mission = $next;
+        $row->mission_times = $times;
+        $row->revision = $revision + 1;
+
+        return $this->display($row, $this->nowMs());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function finishParticipant(string $rawCode, int $revision): array
@@ -656,6 +713,37 @@ final class ArenaService
         return $row !== null && $this->tracks->file($row->track) !== null
             ? 'application/octet-stream'
             : 'application/x.scratch.sb3';
+    }
+
+    /**
+     * Waktu masuk tiap misi (ms), null untuk misi yang belum dibuka.
+     *
+     * @return list<int|null>
+     */
+    private function missionTimes(Entry $row): array
+    {
+        $stored = is_array($row->mission_times) ? $row->mission_times : [];
+        $times = [];
+        foreach ($this->catalog->missions() as $index => $mission) {
+            $times[] = match (true) {
+                $index === 0 => $row->started,
+                isset($stored[$index]) => (int) $stored[$index],
+                default => null,
+            };
+        }
+
+        return $times;
+    }
+
+    private function ensureCurrentMission(Entry $row, int $missionId): void
+    {
+        if ($missionId < $row->current_mission) {
+            throw new ArenaException('Misi ini sudah dilewati dan terkunci. Lanjutkan ke misi yang sedang aktif.', 409);
+        }
+
+        if ($missionId > $row->current_mission) {
+            throw new ArenaException('Misi ini belum dibuka. Selesaikan misi yang sedang aktif lebih dulu.', 409);
+        }
     }
 
     private function ensureScratchTrack(Entry $row): void

@@ -43,7 +43,7 @@ final class ArenaEngineTest extends TestCase
 
             $freshProject = $this->compileProgramToProject($fresh);
             $solProject = $this->compileProgramToProject($solution);
-            $trace = in_array($m['id'], [4, 8], true);
+            $trace = in_array($m['id'], [5], true);
 
             $this->assertFalse($this->judge->assessScratch($freshProject, $solution, $trace)['ok'], "Scratch mission {$m['id']} fresh should fail");
             $this->assertTrue($this->judge->assessScratch($solProject, $solution, $trace)['ok'], "Scratch mission {$m['id']} solution should pass");
@@ -52,16 +52,16 @@ final class ArenaEngineTest extends TestCase
 
     public function test_trace_missions_reject_loop_cheating(): void
     {
-        $solution4 = $this->grader->solution(4);
-        $cheated4 = [
-            'event' => 'bendera',
+        $solution5 = $this->grader->solution(5);
+        $cheated5 = [
+            'event' => 'spasi',
             'blocks' => [
-                ['kind' => 'change', 'value' => 'y', 'n' => -18],
+                ['kind' => 'change', 'value' => 'skor', 'n' => 30],
             ],
         ];
 
-        $this->assertFalse($this->grader->pass(4, $cheated4));
-        $this->assertFalse($this->judge->assessScratch($this->compileProgramToProject($cheated4), $solution4, true)['ok']);
+        $this->assertFalse($this->grader->pass(5, $cheated5));
+        $this->assertFalse($this->judge->assessScratch($this->compileProgramToProject($cheated5), $solution5, true)['ok']);
     }
 
     public function test_practice_judge_checks_15_steps_right(): void
@@ -172,8 +172,47 @@ final class ArenaEngineTest extends TestCase
         ];
 
         $this->assertTrue($this->judge->assessScratch($anyKeyProject, $this->grader->solution(0))['ok']);
-        $this->assertTrue($this->catalog->usesTrace(4));
+        $this->assertTrue($this->catalog->usesTrace(5));
         $this->assertFalse($this->catalog->usesTrace(0));
+    }
+
+    public function test_level_up_mission_is_judged_through_broadcast_and_when_i_receive(): void
+    {
+        $solution = $this->grader->solution(9);
+
+        $this->assertFalse($this->judge->assessScratch($this->broadcastProject(true), $solution)['ok']);
+        $this->assertTrue($this->judge->assessScratch($this->broadcastProject(false), $solution)['ok']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function broadcastProject(bool $buggy): array
+    {
+        $message = [1, [11, 'naik level', 'arena-broadcast-level']];
+        $blocks = [
+            'k' => ['opcode' => 'event_whenkeypressed', 'next' => 'if', 'topLevel' => true, 'inputs' => [], 'fields' => ['KEY_OPTION' => ['space', null]]],
+            'if' => ['opcode' => 'control_if', 'next' => null, 'topLevel' => false, 'inputs' => ['CONDITION' => [2, 'gt'], 'SUBSTACK' => [2, 'send']], 'fields' => []],
+            'gt' => ['opcode' => 'operator_gt', 'next' => null, 'topLevel' => false, 'inputs' => ['OPERAND1' => [3, 'skorVar', [10, '']], 'OPERAND2' => [1, [10, '9']]], 'fields' => []],
+            'skorVar' => ['opcode' => 'data_variable', 'next' => null, 'topLevel' => false, 'inputs' => [], 'fields' => ['VARIABLE' => ['skor', 'arena-score']]],
+            'send' => ['opcode' => 'event_broadcast', 'next' => null, 'topLevel' => false, 'inputs' => ['BROADCAST_INPUT' => $message], 'fields' => []],
+            'recv' => ['opcode' => 'event_whenbroadcastreceived', 'next' => 'lvl', 'topLevel' => true, 'inputs' => [], 'fields' => ['BROADCAST_OPTION' => ['naik level', 'arena-broadcast-level']]],
+            'lvl' => ['opcode' => 'data_changevariableby', 'next' => 'reset', 'topLevel' => false, 'inputs' => ['VALUE' => [1, [4, '1']]], 'fields' => ['VARIABLE' => ['level', 'arena-level']]],
+            'reset' => [
+                'opcode' => $buggy ? 'data_changevariableby' : 'data_setvariableto',
+                'next' => null,
+                'topLevel' => false,
+                'inputs' => ['VALUE' => [1, [4, '0']]],
+                'fields' => ['VARIABLE' => ['skor', 'arena-score']],
+            ],
+        ];
+
+        return [
+            'targets' => [
+                ['isStage' => true, 'variables' => ['arena-score' => ['skor', 0], 'arena-level' => ['level', 1]], 'blocks' => [], 'broadcasts' => ['arena-broadcast-level' => 'naik level']],
+                ['isStage' => false, 'variables' => [], 'blocks' => $blocks, 'x' => 0, 'y' => 0, 'size' => 100, 'direction' => 90],
+            ],
+        ];
     }
 
     /**
@@ -182,7 +221,7 @@ final class ArenaEngineTest extends TestCase
      */
     private function compileProgramToProject(array $p): array
     {
-        $ids = ['skor' => 'arena-score', 'energi' => 'arena-energy'];
+        $ids = ['skor' => 'arena-score', 'energi' => 'arena-energy', 'waktu' => 'arena-time', 'level' => 'arena-level', 'kostum' => 'arena-costume', 'latar' => 'arena-backdrop'];
         $blocks = [];
         $seq = 0;
 
@@ -266,7 +305,7 @@ final class ArenaEngineTest extends TestCase
 
         return [
             'targets' => [
-                ['isStage' => true, 'variables' => ['arena-score' => ['skor', 0], 'arena-energy' => ['energi', 3]], 'blocks' => []],
+                ['isStage' => true, 'variables' => array_map(static fn (string $name): array => [$name, 0], array_flip($ids)), 'blocks' => []],
                 ['isStage' => false, 'variables' => [], 'blocks' => $blocks, 'x' => 0, 'y' => 0, 'size' => 100, 'direction' => 90],
             ],
         ];

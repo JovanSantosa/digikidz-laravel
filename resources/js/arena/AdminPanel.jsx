@@ -8,6 +8,17 @@ import { Modal, api, duration, pad } from "./widgets";
 
 const rosterExample = ["Nama peserta	Kode peserta", "Urian	T1C01", "Vania	T1C02"].join(String.fromCharCode(10));
 const entryStatus = r => r.timedOut ? "Waktu habis" : r.finished ? "Selesai" : r.started ? "Berjalan" : "Belum mulai";
+const clock = ms => new Date(ms).toLocaleTimeString("id-ID", { hour12: false });
+const missionSpent = (r, i) => {
+  const t = r.missionTimes;
+  if (!t || t[i] == null) return null;
+  const end = t[i + 1] ?? r.finished;
+  return end == null ? null : end - t[i];
+};
+const missionCumulative = (r, i) => {
+  const spent = missionSpent(r, i);
+  return spent == null || r.started == null ? null : r.missionTimes[i] + spent - r.started;
+};
 const isFileTrack = r => Boolean(r?.track) && r.track !== "scratch";
 const safeFileName = text => String(text || "").trim().replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "berkas";
 
@@ -145,7 +156,7 @@ export default function AdminPanel({ exit }) {
       const [{ buildProjectFile }, { solution }] = await Promise.all([import("../lib/export-scratch.mjs"), import("../lib/grade.mjs")]);
       const files = {};
       for (const m of missions) {
-        const blob = await buildProjectFile(m, solution(m.id));
+        const blob = await buildProjectFile(m, solution(m.id), true);
         files[`Misi-${pad(m.id + 1)}-${safeFileName(m.title)}.sb3`] = new Uint8Array(await blob.arrayBuffer());
       }
       triggerBlobDownload(new Blob([zipSync(files)], { type: "application/zip" }), "kunci-jawaban-scratch.zip");
@@ -215,7 +226,7 @@ export default function AdminPanel({ exit }) {
     const width = Math.max(missions.length, ...shown.map(rowTotal));
     const data = mixed
       ? [
-          ["Nama", "Kode", "Track", "Status", "Benar", "Batas (menit)", "Durasi", ...Array.from({ length: width }, (_, i) => "Misi " + (i + 1))],
+          ["Nama", "Kode", "Track", "Status", "Benar", "Batas (menit)", "Durasi", ...Array.from({ length: width }, (_, i) => "Misi " + (i + 1)), ...missions.map((_, i) => "Waktu Misi " + (i + 1) + " (masuk)"), ...missions.map((_, i) => "Durasi Misi " + (i + 1)), ...missions.map((_, i) => "Total sampai Misi " + (i + 1))],
           ...shown.map(r => [
             r.name,
             r.code,
@@ -225,10 +236,13 @@ export default function AdminPanel({ exit }) {
             r.limitMinutes,
             r.finished ? duration(r.finished - r.started) : "",
             ...Array.from({ length: width }, (_, i) => (r.checks && i < rowTotal(r) ? (r.checks[i] ? "Benar" : "Belum benar") : "")),
+            ...missions.map((_, i) => (r.missionTimes?.[i] != null ? clock(r.missionTimes[i]) : "")),
+            ...missions.map((_, i) => (missionSpent(r, i) != null ? duration(missionSpent(r, i)) : "")),
+            ...missions.map((_, i) => (missionCumulative(r, i) != null ? duration(missionCumulative(r, i)) : "")),
           ]),
         ]
       : [
-          ["Nama", "Kode", "Status", "Benar", "Batas (menit)", "Durasi", ...missions.map(m => m.title)],
+          ["Nama", "Kode", "Status", "Benar", "Batas (menit)", "Durasi", ...missions.map(m => m.title), ...missions.map((_, i) => "Waktu Misi " + (i + 1) + " (masuk)"), ...missions.map((_, i) => "Durasi Misi " + (i + 1)), ...missions.map((_, i) => "Total sampai Misi " + (i + 1))],
           ...shown.map(r => [
             r.name,
             r.code,
@@ -237,6 +251,9 @@ export default function AdminPanel({ exit }) {
             r.limitMinutes,
             r.finished ? duration(r.finished - r.started) : "",
             ...missions.map((_, i) => (r.checks ? (r.checks[i] ? "Benar" : "Belum benar") : "")),
+            ...missions.map((_, i) => (r.missionTimes?.[i] != null ? clock(r.missionTimes[i]) : "")),
+            ...missions.map((_, i) => (missionSpent(r, i) != null ? duration(missionSpent(r, i)) : "")),
+            ...missions.map((_, i) => (missionCumulative(r, i) != null ? duration(missionCumulative(r, i)) : "")),
           ]),
         ];
     triggerBlobDownload(new Blob(["\ufeff" + data.map(row => row.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }), "hasil-debug-arena.csv");
@@ -403,7 +420,7 @@ export default function AdminPanel({ exit }) {
               const ok = selected.checks?.[m.id];
               return (
                 <div key={m.id} style={{ alignItems: "center", gap: "12px" }}>
-                  <span>{pad(m.id + 1)} · {m.title} {selected.checks ? <small className={ok ? "yes" : ""}>({ok ? "Benar" : "Belum benar"})</small> : ""}</span>
+                  <span>{pad(m.id + 1)} · {m.title} {selected.checks ? <small className={ok ? "yes" : ""}>({ok ? "Benar" : "Belum benar"})</small> : ""}{selected.missionTimes && <small style={{ display: "block", marginTop: 4 }}>{selected.missionTimes[m.id] != null ? "Masuk " + clock(selected.missionTimes[m.id]) + (missionSpent(selected, m.id) != null ? " · Durasi misi " + duration(missionSpent(selected, m.id)) + " · Total " + duration(missionCumulative(selected, m.id)) : selected.finished ? "" : " · sedang dikerjakan") : "Belum dibuka"}</small>}</span>
                   {isBundle(selected) ? null : has ? <span className="fileActions">{!isFileTrack(selected) && <button type="button" className="secondary" disabled={dlBusy} onClick={() => openViewer(selected, m.id)}><Play size={15} />Buka</button>}<button type="button" className="secondary" disabled={dlBusy} onClick={() => downloadMission(selected, m.id)}><Download size={15} />Unduh .{rowExt(selected)}</button></span> : <span className="muted">—</span>}
                 </div>
               );

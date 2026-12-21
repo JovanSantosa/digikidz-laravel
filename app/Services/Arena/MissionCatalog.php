@@ -7,7 +7,7 @@ namespace App\Services\Arena;
 final class MissionCatalog
 {
     /** @var list<string> */
-    public const AXES = ['x', 'y', 'skor', 'energi', 'ukuran'];
+    public const AXES = ['x', 'y', 'skor', 'energi', 'ukuran', 'waktu', 'level', 'kostum', 'latar'];
 
     /** @var array<string, int> */
     public const INITIAL = [
@@ -16,10 +16,14 @@ final class MissionCatalog
         'skor' => 0,
         'energi' => 3,
         'ukuran' => 100,
+        'waktu' => 0,
+        'level' => 1,
+        'kostum' => 1,
+        'latar' => 1,
     ];
 
     /** @var list<int> */
-    private const TRACE_MISSIONS = [4, 8];
+    private const TRACE_MISSIONS = [5];
 
     /** @var list<array<string, mixed>>|null */
     private ?array $cachedMissions = null;
@@ -40,16 +44,16 @@ final class MissionCatalog
         $end = ['kind' => 'end'];
 
         $rows = [
-            ['Robot tersesat', 'Gerakan', 'Mudah', 'robot', 'Setiap kali panah kanan ditekan, robot harus bergeser 10 langkah ke kanan. Tingginya tetap.', 'kanan', [$change('x', -10)]],
-            ['Koin kosmik', 'Variabel', 'Mudah', 'coin', 'Setiap kali spasi ditekan untuk mengambil koin, tambah skor sebanyak 5. Koin berikutnya harus menambah skor lagi.', 'spasi', [$set('skor', 5)]],
-            ['Roket meluncur', 'Gerakan', 'Mudah', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 20 langkah tanpa bergeser ke samping.', 'atas', [$change('x', 20)]],
-            ['Portal bintang', 'Koordinat', 'Mudah', 'portal', 'Saat bendera hijau diklik, pindahkan portal ke koordinat x = 30 dan y = 20, dari posisi awal mana pun.', 'bendera', [$set('x', 30), $set('x', 20)]],
-            ['Bintang jatuh', 'Perulangan', 'Sedang', 'star', 'Saat bendera hijau diklik, bintang harus jatuh 3 kali. Tiap kali jatuh, nilai y berkurang 6.', 'bendera', [$repeat(2), $change('y', -6), $end]],
-            ['Nyawa pesawat', 'Kondisi', 'Sedang', 'heart', 'Setiap kali spasi ditekan (pesawat tertabrak musuh), kurangi energi 1 hanya jika energi masih lebih dari 0. Energi tidak boleh turun di bawah 0.', 'spasi', [$cond('energi', '<', 0), $change('energi', -1), $end]],
-            ['Berlian Nano', 'Variabel', 'Sedang', 'gem', 'Saat spasi ditekan (Nano menyentuh berlian), tambah skor 1 lalu pindahkan berlian ke x = 170 supaya muncul lagi di kanan.', 'spasi', [$change('energi', 1), $set('x', 170)]],
-            ['Dinding labirin', 'Kondisi', 'Sulit', 'flag', 'Setiap kali spasi ditekan (pemain menyentuh dinding), jika x lebih dari 5, kurangi energi 1 lalu kembalikan pemain ke posisi awal x = -150. Jika x 5 atau kurang, semuanya tetap.', 'spasi', [$cond('x', '>', 5), $set('energi', -1), $set('x', -150), $end]],
-            ['Balon beruntun', 'Perulangan', 'Sulit', 'bolt', 'Saat spasi ditekan, pecahkan 3 balon merah. Tiap balon menambah skor 2 dan menaikkan y sebesar 4.', 'spasi', [$repeat(3), $change('skor', 1), $change('y', 4), $end]],
-            ['Game over', 'Kondisi', 'Sulit', 'bug', 'Setiap kali spasi ditekan (monster menyentuh pemain), kurangi energi 1. Jika energi menjadi tepat 0, skor kembali ke 0 (game over). Jika tidak, skor tetap.', 'spasi', [$change('energi', -1), $cond('energi', '>', 0), $set('skor', 0), $end]],
+            ['Gerakan Robot', 'Gerakan', 'Mudah', 'robot', 'Setiap kali panah kanan ditekan, robot harus bergeser 10 langkah ke kanan. Tingginya tetap.', 'kanan', [$change('x', -10)]],
+            ['Menambah Skor', 'Variabel', 'Mudah', 'coin', 'Setiap kali spasi ditekan untuk mengambil koin, tambah skor sebanyak 5. Koin berikutnya harus menambah skor lagi.', 'spasi', [$set('skor', 5)]],
+            ['Gerakan Roket', 'Gerakan', 'Mudah', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 20 langkah tanpa bergeser ke samping.', 'atas', [$change('x', 20)]],
+            ['Posisi Awal', 'Koordinat', 'Mudah', 'portal', 'Saat bendera hijau diklik, pindahkan portal ke koordinat x = 30 dan y = 20, dari posisi awal mana pun.', 'bendera', [$set('x', 30), $set('x', 20)]],
+            ['Skor dan Waktu Awal', 'Variabel', 'Mudah', 'flag', 'Saat bendera hijau diklik, permainan dimulai dengan skor 0 dan waktu 30. Atur kedua nilai itu, apa pun nilai sebelumnya.', 'bendera', [$set('skor', 0), $set('waktu', 3)]],
+            ['Mengumpulkan Koin', 'Perulangan', 'Sedang', 'coin', 'Karakter bisa digerakkan dengan tombol panah. Setiap kali karakter menyentuh koin: koin harus menghilang, skor bertambah 10, lalu koin muncul lagi di posisi acak.', 'spasi', [$repeat(2), $change('skor', 10), $end]],
+            ['Hitung Mundur', 'Kondisi', 'Sedang', 'bolt', 'Saat game dimulai (bendera hijau diklik), waktu berkurang 1 setiap detik. Saat waktu mencapai 0, hitungan harus berhenti dan waktu tidak boleh kurang dari 0.', 'spasi', [$cond('waktu', '<', 0), $change('waktu', -1), $end]],
+            ['Ekspresi Karakter', 'Kondisi', 'Sedang', 'bug', 'Kirby bisa digerakkan dengan tombol panah. Buat skrip agar saat Kirby menyentuh pedang kostumnya menjadi Sword Kirby (memegang pedang), dan saat menyentuh palu kostumnya menjadi Hammer Kirby (memegang palu).', 'spasi', [$cond('skor', '>', 9), $change('kostum', 2), $end]],
+            ['Berganti Latar', 'Variabel', 'Mudah', 'star', 'Latar berganti sesuai kondisi, tetapi urutannya tertukar. Perbaiki agar: game dibuka → START, game dimulai (tombol Mulai diklik) → ARENA, waktu habis → GAME OVER, skor mencapai 5 → GAME WIN. Skor didapat dengan mengumpulkan koin memakai karakter.', 'spasi', [$set('latar', 3), $set('kostum', 1)]],
+            ['Naik Level', 'Kondisi', 'Sulit', 'gem', 'Karakter bisa digerakkan dengan tombol panah. Saat karakter mengumpulkan 5 berlian, game naik ke tahap berikutnya: pintu terbuka (kostum Terbuka) dan penjaga menghilang. Sebelum 5 berlian, pintu tetap tertutup.', 'spasi', [$cond('skor', '>', 9), $change('level', 1), $change('skor', 0), $end]],
         ];
 
         $result = [];

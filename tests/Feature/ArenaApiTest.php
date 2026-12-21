@@ -8,6 +8,7 @@ use App\Services\Arena\BlockGrader;
 use App\Services\Arena\MissionCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -137,6 +138,14 @@ Cici	DEL03',
             'program' => $grader->solution(0),
         ])->assertStatus(409);
 
+        // Lanjut ke misi 1: misi 0 terkunci
+        $advanced = $this->postJson('/api/arena', [
+            'action' => 'advance',
+            'code' => 'T1C01',
+            'revision' => $revision,
+        ])->assertOk()->assertJsonPath('currentMission', 1);
+        $revision = $advanced->json('revision');
+
         // 4. Simpan binary .sb3 untuk misi 1 (benar)
         $sb3Bytes = $this->makeValidCoinSb3();
         $savedSb3 = $this->call('POST', '/api/arena', [], [], [], [
@@ -190,7 +199,11 @@ Cici	DEL03',
         ], ['x-arena-key' => 'test-admin-key'])->assertOk();
 
         $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'BIN01'])->assertOk();
-        $revision = $started->json('revision');
+        $revision = $this->postJson('/api/arena', [
+            'action' => 'advance',
+            'code' => 'BIN01',
+            'revision' => $started->json('revision'),
+        ])->assertOk()->json('revision');
         $sb3Bytes = $this->makeValidCoinSb3();
 
         $this->call('POST', '/api/arena', [], [], [], [
@@ -235,6 +248,85 @@ Cici	DEL03',
         $this->assertDatabaseHas('entries', ['code' => 'BIN01', 'score' => 1]);
     }
 
+    public function test_scratch_missions_only_move_forward_and_entry_times_are_recorded(): void
+    {
+        $this->postJson('/api/arena', [
+            'action' => 'issue',
+            'roster' => "Rani\tFWD01",
+            'minutes' => 30,
+        ], ['x-arena-key' => 'test-admin-key'])->assertOk();
+
+        $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'FWD01'])
+            ->assertOk()
+            ->assertJsonPath('currentMission', 0);
+        $revision = $started->json('revision');
+        $grader = new BlockGrader(new MissionCatalog);
+
+        $this->postJson('/api/arena', [
+            'action' => 'save',
+            'code' => 'FWD01',
+            'id' => 2,
+            'revision' => $revision,
+            'program' => $grader->solution(2),
+        ])->assertStatus(409)->assertJsonPath('error', 'Misi ini belum dibuka. Selesaikan misi yang sedang aktif lebih dulu.');
+
+        $advanced = $this->postJson('/api/arena', [
+            'action' => 'advance',
+            'code' => 'FWD01',
+            'revision' => $revision,
+        ])->assertOk()->assertJsonPath('currentMission', 1);
+        $revision = $advanced->json('revision');
+
+        $times = $advanced->json('missionTimes');
+        $this->assertCount(10, $times);
+        $this->assertSame($started->json('started'), $times[0]);
+        $this->assertNotNull($times[1]);
+        $this->assertGreaterThanOrEqual($times[0], $times[1]);
+        $this->assertNull($times[2]);
+
+        $this->postJson('/api/arena', [
+            'action' => 'save',
+            'code' => 'FWD01',
+            'id' => 0,
+            'revision' => $revision,
+            'program' => $grader->solution(0),
+        ])->assertStatus(409)->assertJsonPath('error', 'Misi ini sudah dilewati dan terkunci. Lanjutkan ke misi yang sedang aktif.');
+
+        $this->postJson('/api/arena', [
+            'action' => 'advance',
+            'code' => 'FWD01',
+            'revision' => 0,
+        ])->assertStatus(409);
+
+        $saved = $this->postJson('/api/arena', [
+            'action' => 'save',
+            'code' => 'FWD01',
+            'id' => 1,
+            'revision' => $revision,
+            'program' => $grader->solution(1),
+        ])->assertOk();
+        $revision = $saved->json('revision');
+
+        for ($mission = 2; $mission <= 9; $mission++) {
+            $revision = $this->postJson('/api/arena', [
+                'action' => 'advance',
+                'code' => 'FWD01',
+                'revision' => $revision,
+            ])->assertOk()->assertJsonPath('currentMission', $mission)->json('revision');
+        }
+
+        $this->postJson('/api/arena', [
+            'action' => 'advance',
+            'code' => 'FWD01',
+            'revision' => $revision,
+        ])->assertStatus(400)->assertJsonPath('error', 'Ini misi terakhir. Kumpulkan jawabanmu untuk mengakhiri lomba.');
+
+        $list = $this->postJson('/api/arena', ['action' => 'list'], ['x-arena-key' => 'test-admin-key'])->assertOk();
+        $list->assertJsonPath('entries.0.currentMission', 9);
+        $this->assertCount(10, $list->json('entries.0.missionTimes'));
+        $this->assertNotContains(null, $list->json('entries.0.missionTimes'));
+    }
+
     public function test_bulk_issue_over_200_participants_persists_all_entries(): void
     {
         $lines = [];
@@ -251,6 +343,65 @@ Cici	DEL03',
         $res->assertJsonPath('added', 250);
         $this->assertCount(250, $res->json('entries'));
         $this->assertDatabaseCount('entries', 250);
+    }
+
+    public function test_scenario_mission_is_graded_by_running_the_project_in_the_scratch_vm(): void
+    {
+        $this->postJson('/api/arena', ['action' => 'issue', 'roster' => "Dewi\tVM001", 'minutes' => 30], ['x-arena-key' => 'test-admin-key'])->assertOk();
+        $revision = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'VM001'])->json('revision');
+        for ($i = 0; $i < 5; $i++) {
+            $revision = $this->postJson('/api/arena', ['action' => 'advance', 'code' => 'VM001', 'revision' => $revision])
+                ->assertOk()->json('revision');
+        }
+
+        $upload = fn (bool $fixed, int $rev) => $this->call('POST', '/api/arena', [], [], [], [
+            'CONTENT_TYPE' => 'application/x.scratch.sb3',
+            'HTTP_X_PARTICIPANT_CODE' => 'VM001',
+            'HTTP_X_MISSION' => '5',
+            'HTTP_X_REVISION' => (string) $rev,
+        ], $this->scenarioSb3(5, $fixed));
+
+        $starter = $upload(false, $revision)->assertOk();
+        $this->assertDatabaseHas('entries', ['code' => 'VM001', 'score' => 0]);
+
+        $solved = $upload(true, $starter->json('revision'))->assertOk();
+        $solved->assertJsonPath('answers.5.format', 'sb3');
+        $this->assertDatabaseHas('entries', ['code' => 'VM001', 'score' => 1]);
+    }
+
+    public function test_scenario_mission_rejects_block_program_saves(): void
+    {
+        $this->postJson('/api/arena', ['action' => 'issue', 'roster' => "Dewi\tVM002", 'minutes' => 30], ['x-arena-key' => 'test-admin-key'])->assertOk();
+        $revision = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'VM002'])->json('revision');
+        for ($i = 0; $i < 5; $i++) {
+            $revision = $this->postJson('/api/arena', ['action' => 'advance', 'code' => 'VM002', 'revision' => $revision])->json('revision');
+        }
+
+        $this->postJson('/api/arena', [
+            'action' => 'save', 'code' => 'VM002', 'id' => 5, 'revision' => $revision,
+            'program' => (new BlockGrader(new MissionCatalog))->solution(5),
+        ])->assertStatus(400)->assertJsonPath('error', 'Misi ini dikerjakan di editor Scratch penuh.');
+    }
+
+    private function scenarioSb3(int $missionId, bool $fixed): string
+    {
+        $module = 'file:///'.str_replace('\\', '/', base_path('resources/js/lib/scenarios.mjs'));
+        $code = 'import {scenarioProject} from '.json_encode($module).';'
+            .'const asset=f=>({assetId:"0123456789abcdef0123456789abcdef",ext:f.split(".").pop()});'
+            .'process.stdout.write(JSON.stringify(scenarioProject('.$missionId.','.($fixed ? 'true' : 'false').',asset)));';
+        $process = new Process(['node', '--input-type=module', '-e', $code]);
+        $process->run();
+        $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
+
+        $tmp = tempnam(sys_get_temp_dir(), 'sb3');
+        $zip = new ZipArchive;
+        $zip->open($tmp, ZipArchive::OVERWRITE);
+        $zip->addFromString('project.json', $process->getOutput());
+        $zip->close();
+        $bytes = (string) file_get_contents($tmp);
+        @unlink($tmp);
+
+        return $bytes;
     }
 
     private function makeValidCoinSb3(): string

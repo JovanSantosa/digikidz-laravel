@@ -146,7 +146,7 @@ final class ArenaApiController extends Controller
                 return $this->reply($this->arena->issueRoster($body['roster'], $body['minutes'], $track));
             }
 
-            if (! in_array($action, ['open', 'start', 'save', 'finish', 'project', 'starter', 'upload'], true)
+            if (! in_array($action, ['open', 'start', 'save', 'advance', 'finish', 'project', 'starter', 'upload'], true)
                 || ! is_string($body['code'] ?? null)) {
                 return $this->fail('Permintaan tidak sesuai.');
             }
@@ -219,6 +219,10 @@ final class ArenaApiController extends Controller
                 }
 
                 return $this->reply($this->arena->saveProgram($code, $id, $revision, $body['program'] ?? null));
+            }
+
+            if ($action === 'advance') {
+                return $this->reply($this->arena->advanceMission($code, $revision));
             }
 
             return $this->reply($this->arena->finishParticipant($code, $revision));

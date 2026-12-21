@@ -23,6 +23,7 @@ final class Entry extends Model
         'limit_minutes' => 30,
         'answers' => '{}',
         'revision' => 0,
+        'current_mission' => 0,
     ];
 
     protected $fillable = [
@@ -36,6 +37,8 @@ final class Entry extends Model
         'revision',
         'score',
         'checks',
+        'current_mission',
+        'mission_times',
     ];
 
     protected function casts(): array
@@ -48,6 +51,8 @@ final class Entry extends Model
             'revision' => 'integer',
             'score' => 'integer',
             'checks' => 'array',
+            'current_mission' => 'integer',
+            'mission_times' => 'array',
         ];
     }
 }

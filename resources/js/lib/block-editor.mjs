@@ -8,7 +8,7 @@ export const palette={
  Kejadian:["bendera","kanan","atas","spasi"].map(event=>({kind:"event",event})),
  Kontrol:[{kind:"repeat",n:3},{kind:"if",value:"x",op:">",n:0}],
  Operator:["<","=",">"].map(op=>({kind:"condition",value:"x",op,n:0})),
- Variabel:["skor","energi"].flatMap(value=>["change","set"].map(kind=>({kind,value,n:1})))
+ Variabel:["skor","energi","waktu","level","kostum","latar"].flatMap(value=>["change","set"].map(kind=>({kind,value,n:1})))
 };
 export function label(b){
  if(b.kind==="event")return "ketika "+eventText[b.event];

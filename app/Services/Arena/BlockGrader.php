@@ -12,12 +12,12 @@ final class BlockGrader
         ['i' => 0, 'mode' => 'change'],
         ['i' => 0, 'value' => 'y'],
         ['i' => 1, 'value' => 'y'],
+        ['i' => 1, 'n' => 30],
         ['i' => 0, 'n' => 3],
         ['i' => 0, 'op' => '>'],
-        ['i' => 0, 'value' => 'skor'],
-        ['i' => 1, 'mode' => 'change'],
-        ['i' => 1, 'n' => 2],
-        ['i' => 1, 'op' => '='],
+        ['i' => 1, 'mode' => 'set'],
+        ['i' => 0, 'n' => 2],
+        ['i' => 2, 'mode' => 'set'],
     ];
 
     /** @var list<int> */
@@ -69,6 +69,10 @@ final class BlockGrader
                 'skor' => $offset,
                 'energi' => $offset,
                 'ukuran' => 97,
+                'waktu' => $offset,
+                'level' => $offset,
+                'kostum' => $offset,
+                'latar' => $offset,
             ]);
 
             foreach (['kanan', 'atas', 'spasi', 'bendera', $mission['event'], $mission['event']] as $evIdx => $ev) {
@@ -109,6 +113,10 @@ final class BlockGrader
                 'skor' => $offset,
                 'energi' => $offset,
                 'ukuran' => 97,
+                'waktu' => $offset,
+                'level' => $offset,
+                'kostum' => $offset,
+                'latar' => $offset,
             ]);
             $row = [];
             foreach (['kanan', 'atas', 'spasi', 'bendera', $missionEvent, $missionEvent] as $ev) {

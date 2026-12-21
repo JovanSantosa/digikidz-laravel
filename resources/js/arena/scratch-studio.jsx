@@ -2,7 +2,9 @@ import {useEffect,useRef,useState} from "react";
 import {BlockStudio} from "./block-studio";
 import {SaveStatusBadge} from "./widgets";
 import {Download,RotateCcw} from "lucide-react";
-import {buildProjectFile,compile} from "../lib/export-scratch.mjs";
+import {buildProjectFile,compile,variableIds} from "../lib/export-scratch.mjs";
+import {initial} from "../lib/missions.mjs";
+import {isScenario} from "../lib/scenarios.mjs";
 
 export async function nativeSave(code,id,revision,blob){
  const response=await fetch("/api/arena",{method:"POST",headers:{"Content-Type":"application/x.scratch.sb3","x-participant-code":code,"x-mission":String(id),"x-revision":String(revision)},body:blob});
@@ -27,7 +29,7 @@ function LightStudio({mission,program,status,edit,controller,onReady}){
   controller.current={
    getProgram:()=>current.current,
    getProject:()=>({targets:[
-    {isStage:true,variables:{"arena-score":["skor",0],"arena-energy":["energi",3]},blocks:{}},
+    {isStage:true,variables:Object.fromEntries(Object.entries(variableIds).map(([name,id])=>[id,[name,initial[name]]])),blocks:{}},
     {isStage:false,blocks:compile(current.current),variables:{},x:0,y:0,size:100,direction:90}
    ]})
   };
@@ -127,7 +129,7 @@ function NativeStudio({bytes,mission,program,code,status,edit,controller,onReady
  <button type="button" onClick={download} disabled={!ready||locked}><Download size={16}/> Unduh .sb3</button></div>
  {downloadProblem&&<p role="alert">{downloadProblem}</p>}
  {!ready&&<div className="native-options">{problem&&<><span role="alert">{problem}</span><button type="button" onClick={onRetry}><RotateCcw size={14}/> Coba lagi</button></>}
- {initial.current.program?.format!=="sb3"&&<button type="button" onClick={onLight}>Gunakan editor ringan</button>}</div>}
+ {initial.current.program?.format!=="sb3"&&!isScenario(initial.current.mission)&&<button type="button" onClick={onLight}>Gunakan editor ringan</button>}</div>}
  <div ref={host} className="native-scroll" inert={locked || undefined} aria-hidden={locked || undefined} style={locked?{opacity:0}:undefined}/>
  <small className="native-credit">Scratch Foundation · <a href="/scratch-editor/SOURCE.txt" target="_blank" rel="noreferrer">Sumber editor</a> · <a href="/scratch-editor/LICENSE" target="_blank" rel="noreferrer">Lisensi</a></small></section>;
 }

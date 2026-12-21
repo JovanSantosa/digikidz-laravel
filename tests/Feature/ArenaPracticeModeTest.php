@@ -47,6 +47,24 @@ final class ArenaPracticeModeTest extends TestCase
             ->assertJsonPath('error', 'Jenis sesi tidak dikenal.');
     }
 
+    public function test_scratch_practice_accepts_sb3_saved_from_the_full_editor(): void
+    {
+        $this->issue('LAT09', 'scratch', 'latihan');
+        $started = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'LAT09'])->assertOk();
+        $bytes = $this->emptySb3();
+
+        $saved = $this->call('POST', '/api/arena', [], [], [], [
+            'CONTENT_TYPE' => 'application/x.scratch.sb3',
+            'HTTP_CONTENT_LENGTH' => (string) strlen($bytes),
+            'HTTP_X_PARTICIPANT_CODE' => 'LAT09',
+            'HTTP_X_MISSION' => '0',
+            'HTTP_X_REVISION' => (string) $started->json('revision'),
+        ], $bytes);
+
+        $saved->assertOk()->assertJsonPath('answers.0.format', 'sb3');
+        Storage::disk('local')->assertExists($saved->json('answers.0.key'));
+    }
+
     public function test_scratch_practice_uses_five_simple_missions_with_their_own_answer_key(): void
     {
         $this->issue('LAT02', 'scratch', 'latihan');
@@ -169,5 +187,28 @@ final class ArenaPracticeModeTest extends TestCase
         }
 
         return $this->call('POST', '/api/arena', [], [], [], $server, $bytes);
+    }
+
+    private function emptySb3(): string
+    {
+        $project = ['targets' => [[
+            'isStage' => true, 'name' => 'Stage', 'variables' => [], 'lists' => [], 'broadcasts' => [],
+            'blocks' => [], 'comments' => [], 'currentCostume' => 0, 'costumes' => [], 'sounds' => [],
+            'volume' => 100, 'layerOrder' => 0,
+        ], [
+            'isStage' => false, 'name' => 'Sprite1', 'variables' => [], 'lists' => [], 'broadcasts' => [],
+            'blocks' => [], 'comments' => [], 'currentCostume' => 0, 'costumes' => [], 'sounds' => [],
+            'volume' => 100, 'layerOrder' => 1, 'visible' => true, 'x' => 0, 'y' => 0, 'size' => 100,
+            'direction' => 90, 'draggable' => false, 'rotationStyle' => 'all around',
+        ]], 'monitors' => [], 'extensions' => [], 'meta' => ['semver' => '3.0.0', 'vm' => '0.2.0', 'agent' => '']];
+        $path = tempnam(sys_get_temp_dir(), 'sb3');
+        $zip = new \ZipArchive;
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        $zip->addFromString('project.json', json_encode($project));
+        $zip->close();
+        $bytes = (string) file_get_contents($path);
+        unlink($path);
+
+        return $bytes;
     }
 }

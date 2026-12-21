@@ -135,7 +135,7 @@ function NativeStudio({bytes,mission,program,code,status,edit,controller,onReady
 }
 
 export function ScratchStudio(props){
- const [version,retry]=useState(0),[light,useLight]=useState(Boolean(props.forceLight));
+ const [version,retry]=useState(0),[light,useLight]=useState(false);
  if(light)return <div inert={props.locked || undefined} style={props.locked?{visibility:"hidden"}:undefined}><LightStudio {...props}/></div>;
  return <NativeStudio key={version} {...props} onRetry={()=>retry(v=>v+1)} onLight={()=>useLight(true)}/>;
 }

@@ -353,21 +353,19 @@ final class ArenaService
             return $this->display($row, $now);
         }
 
-        if (ArenaMode::fromEntry($row->mode) === ArenaMode::Practice) {
-            throw new ArenaException('Soal latihan dikerjakan dengan blok, bukan berkas .sb3.');
-        }
-        if ($this->catalog->find($missionId) === null) {
+        $catalog = $this->catalogFor($row);
+        if ($catalog->find($missionId) === null) {
             throw new ArenaException('Misi tidak valid.');
         }
         $this->ensureCurrentMission($row, $missionId);
 
         $project = $this->sb3Reader->read($bytes);
-        $result = ScratchVmJudge::handles($missionId)
+        $result = $catalog === $this->catalog && ScratchVmJudge::handles($missionId)
             ? $this->vmJudge->assess($missionId, $project)
             : $this->scratchJudge->assessScratch(
                 $project,
-                $this->grader->solution($missionId),
-                $this->catalog->usesTrace($missionId),
+                $this->graderFor($row)->solution($missionId),
+                $catalog->usesTrace($missionId),
             );
 
         $disk = Storage::disk($this->diskName());

@@ -4,6 +4,7 @@ import {initial} from "./missions.mjs";
 import {isScenario,scenarioProject} from "./scenarios.mjs";
 export const variableIds={skor:"arena-score",energi:"arena-energy",waktu:"arena-time",level:"arena-level",kostum:"arena-costume",latar:"arena-backdrop"};
 const ids=variableIds;
+const spriteNames={3:"Portal"};
 export const broadcast={id:"arena-broadcast-level",name:"naik level"};
 export const usesBroadcast=m=>m?.id===9;
 export function compile(p,split=false){
@@ -63,7 +64,7 @@ export async function buildProjectFile(m,p,fixed=false){
   id:ids[name],mode:"default",opcode:"data_variable",params:{VARIABLE:name},spriteName:null,value:initial[name],
   width:0,height:0,x:8,y:8+index*28,visible:true,sliderMin:0,sliderMax:100,isDiscrete:true
  }));
- const project={targets:[{...base,isStage:true,name:"Stage",broadcasts:usesBroadcast(m)?{[broadcast.id]:broadcast.name}:{},variables:Object.fromEntries(Object.entries(ids).map(([name,id])=>[id,[name,initial[name]]])),costumes:[bg],layerOrder:0,tempo:60,videoTransparency:50,videoState:"on",textToSpeechLanguage:null},{...base,isStage:false,name:m.title,blocks:compile(p,usesBroadcast(m)),costumes:[actor],layerOrder:1,visible:true,x:0,y:0,size:100,direction:90,draggable:false,rotationStyle:"all around"}],monitors,extensions:[],meta:{semver:"3.0.0",vm:"0.2.0",agent:"DIGIKIDZ Debug Arena"}};
+ const project={targets:[{...base,isStage:true,name:"Stage",broadcasts:usesBroadcast(m)?{[broadcast.id]:broadcast.name}:{},variables:Object.fromEntries(Object.entries(ids).map(([name,id])=>[id,[name,initial[name]]])),costumes:[bg],layerOrder:0,tempo:60,videoTransparency:50,videoState:"on",textToSpeechLanguage:null},{...base,isStage:false,name:spriteNames[m.id]||m.title,blocks:compile(p,usesBroadcast(m)),costumes:[actor],layerOrder:1,visible:true,x:0,y:0,size:100,direction:90,draggable:false,rotationStyle:"all around"}],monitors,extensions:[],meta:{semver:"3.0.0",vm:"0.2.0",agent:"DIGIKIDZ Debug Arena"}};
  files["project.json"]=strToU8(JSON.stringify(project));return new Blob([zipSync(files)],{type:"application/x.scratch.sb3"});
 }
 

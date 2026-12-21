@@ -109,7 +109,7 @@ const tours = {
 };
 
 function fileName(code, id, ext, bundle) {
-  return (id < 0 ? "latihan" : bundle ? "peta-lomba" : "misi-" + pad(id + 1)) + "." + ext;
+  return (id < 0 ? "latihan" : bundle ? "soal-" + (ext === "rbxl" ? "roblox" : "construct") : "misi-" + pad(id + 1)) + "." + ext;
 }
 
 async function downloadStarter(code, id, ext, bundle = false) {

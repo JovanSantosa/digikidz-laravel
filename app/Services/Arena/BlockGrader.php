@@ -29,8 +29,12 @@ final class BlockGrader
     /** @var array<int, list<list<array{state: array<string, int|float>, history: list<array<string, int|float>>}>>> */
     private array $expectedRuns = [];
 
+    /**
+     * @param  list<array<string, mixed>>  $fixes  perbaikan satu blok per misi (kunci jawaban)
+     */
     public function __construct(
         private readonly MissionCatalog $catalog,
+        private readonly array $fixes = self::FIXES,
     ) {}
 
     /**
@@ -44,7 +48,7 @@ final class BlockGrader
 
         $mission = $this->catalog->find($id);
         $ref = $this->catalog->fresh($mission);
-        $patch = self::FIXES[$id];
+        $patch = $this->fixes[$id];
         $index = $patch['i'];
         unset($patch['i']);
         $ref['blocks'][$index] = array_merge($ref['blocks'][$index], $patch);

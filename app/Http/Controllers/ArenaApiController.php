@@ -110,7 +110,9 @@ final class ArenaApiController extends Controller
                         return $this->fail('Track lomba tidak dikenal.');
                     }
 
-                    return response($this->arena->solutionFile($track), 200, [
+                    $mode = is_string($body['mode'] ?? null) ? $body['mode'] : 'lomba';
+
+                    return response($this->arena->solutionFile($track, $mode), 200, [
                         'Content-Type' => 'application/octet-stream',
                         'Cache-Control' => 'no-store',
                     ]);
@@ -143,7 +145,12 @@ final class ArenaApiController extends Controller
                     return $this->fail('Track lomba tidak dikenal.');
                 }
 
-                return $this->reply($this->arena->issueRoster($body['roster'], $body['minutes'], $track));
+                $mode = $body['mode'] ?? 'lomba';
+                if (! is_string($mode)) {
+                    return $this->fail('Jenis sesi tidak dikenal.');
+                }
+
+                return $this->reply($this->arena->issueRoster($body['roster'], $body['minutes'], $track, $mode));
             }
 
             if (! in_array($action, ['open', 'start', 'save', 'advance', 'finish', 'project', 'starter', 'upload'], true)

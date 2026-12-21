@@ -86,6 +86,45 @@ final class ConstructMissions
     ];
 
     /**
+     * Tiga soal latihan Construct yang sangat sederhana (sesi latihan, bukan lomba).
+     *
+     * @var list<array<string, string>>
+     */
+    private const PRACTICE_SET = [
+        [
+            'title' => 'Tombol Start', 'titleEn' => 'Start Button', 'layout' => 'Latihan 1',
+            'goal' => 'Saat tombol START diklik, permainan harus pindah ke layout "Latihan 1 Game".',
+            'goalEn' => 'When the START button is clicked, the game must go to the layout "Latihan 1 Game".',
+            'hint' => 'Layout "Latihan 1" / event sheet "Latihan1"',
+        ],
+        [
+            'title' => 'Berdiri di Platform', 'titleEn' => 'Standing on the Platform', 'layout' => 'Latihan 2',
+            'goal' => 'Digi harus bisa berdiri di atas platform tanpa jatuh menembusnya.',
+            'goalEn' => 'Digi must be able to stand on the platform without falling through it.',
+            'hint' => 'Layout "Latihan 2" / objek Platform2 (lihat Behaviors)',
+        ],
+        [
+            'title' => 'Musuh Mengenai Pemain', 'titleEn' => 'Enemy Hits the Player', 'layout' => 'Latihan 3',
+            'goal' => 'Musuh berjalan terus ke kiri dan ke kanan. Setiap kali musuh mengenai Digi, Nyawa harus berkurang 1.',
+            'goalEn' => 'The enemy keeps walking left and right. Every time the enemy touches Digi, Nyawa (lives) must go down by 1.',
+            'hint' => 'Layout "Latihan 3" / event sheet "Latihan3". Variabel: Nyawa',
+        ],
+    ];
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function practiceSet(): array
+    {
+        $missions = [];
+        foreach (self::PRACTICE_SET as $index => $meta) {
+            $missions[] = ['id' => $index] + $meta;
+        }
+
+        return $missions;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function all(): array

@@ -60,6 +60,9 @@ export default function AdminPanel({ exit }) {
   const [dlBusy, setDlBusy] = useState(false);
   const [dlErr, setDlErr] = useState("");
   const [track, setTrack] = useState("scratch");
+  const [mode, setMode] = useState("lomba");
+  const [view, setView] = useState("lomba");
+  const [practiceScratch, setPracticeScratch] = useState([]);
   const [tracks, setTracks] = useState({});
   const [filter, setFilter] = useState("all");
   const [picked, setPicked] = useState([]);
@@ -71,7 +74,8 @@ export default function AdminPanel({ exit }) {
   const rowExt = r => (isFileTrack(r) ? tracks[r.track]?.extension || "bin" : "sb3");
   const rowFiles = r => (isFileTrack(r) ? r.uploadMissions : r.sb3Missions) || [];
   const rowTotal = r => r.missionCount ?? missions.length;
-  const rowMissions = r => (isFileTrack(r) ? tracks[r.track]?.missions || [] : missions);
+  const isPractice = r => r.mode === "latihan";
+  const rowMissions = r => (isFileTrack(r) ? (isPractice(r) ? tracks[r.track]?.practiceMissions : tracks[r.track]?.missions) || [] : isPractice(r) ? practiceScratch : missions);
   const trackLabel = r => (isFileTrack(r) ? tracks[r.track]?.label || r.track : "Scratch");
 
   async function load(issue = false) {
@@ -80,9 +84,10 @@ export default function AdminPanel({ exit }) {
     sm("");
     try {
       if (issue) parseRoster(roster);
-      const data = await api(issue ? "issue" : "list", issue ? { roster, minutes: Math.trunc(Number(minutes)), track } : {}, key);
+      const data = await api(issue ? "issue" : "list", issue ? { roster, minutes: Math.trunc(Number(minutes)), track, mode } : {}, key);
       sr(data.entries);
       setTracks(data.tracks || {});
+      setPracticeScratch(data.practiceScratch || []);
       su(data.now);
       if (issue) {
         setRoster("");
@@ -131,17 +136,17 @@ export default function AdminPanel({ exit }) {
     }
   }
 
-  async function downloadSolution(trackId) {
+  async function downloadSolution(trackId, solutionMode = "lomba") {
     setDlBusy(true);
     setDlErr("");
     try {
       const response = await fetch("/api/arena", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-arena-key": key },
-        body: JSON.stringify({ action: "solution", track: trackId }),
+        body: JSON.stringify({ action: "solution", track: trackId, mode: solutionMode }),
       });
       if (!response.ok) throw Error("Kunci jawaban gagal diunduh.");
-      triggerBlobDownload(await response.blob(), `kunci-jawaban-${trackId}.${tracks[trackId]?.extension || "bin"}`);
+      triggerBlobDownload(await response.blob(), `kunci-jawaban-${solutionMode === "latihan" ? "latihan-" : ""}${trackId}.${tracks[trackId]?.extension || "bin"}`);
     } catch (e) {
       setDlErr(e.message);
     } finally {
@@ -260,7 +265,8 @@ export default function AdminPanel({ exit }) {
   }
 
   const rowTrack = r => r.track || "scratch";
-  const shown = rows ? (filter === "all" ? rows : rows.filter(r => rowTrack(r) === filter)) : [];
+  const inView = rows ? rows.filter(r => (r.mode || "lomba") === view) : [];
+  const shown = filter === "all" ? inView : inView.filter(r => rowTrack(r) === filter);
   const hasAnySb3 = shown.some(r => rowFiles(r).length);
   const trackChoices = [
     { id: "scratch", label: "Scratch", blurb: missions.length + " misi · editor blok langsung di web", dot: "#fb923c" },
@@ -271,7 +277,7 @@ export default function AdminPanel({ exit }) {
       dot: id === "roblox" ? "#ef4444" : "#4aa3ff",
     })),
   ];
-  const countOf = id => (rows || []).filter(r => id === "all" || rowTrack(r) === id).length;
+  const countOf = id => inView.filter(r => id === "all" || rowTrack(r) === id).length;
   const chosen = trackChoices.find(t => t.id === track) || trackChoices[0];
   let rosterCount = 0;
   let rosterError = "";
@@ -299,6 +305,11 @@ export default function AdminPanel({ exit }) {
           </div>
           <form className="workPanel registerForm" onSubmit={e => { e.preventDefault(); load(true); }}>
             <h3>Daftarkan peserta sekaligus</h3>
+            <div role="radiogroup" aria-label="Jenis sesi" className="trackFilter">
+              {[["lomba", "Lomba resmi"], ["latihan", "Latihan (soal sederhana, papan skor terpisah)"]].map(([id, label]) => (
+                <button type="button" role="radio" aria-checked={mode === id} aria-pressed={mode === id} key={id} onClick={() => setMode(id)}>{label}</button>
+              ))}
+            </div>
             <p>Salin dua kolom dari Excel atau Google Sheets: nama di kolom pertama, kode pilihan panitia di kolom kedua.</p>
             <div className="registerGrid">
               <div className="registerRoster">
@@ -326,20 +337,26 @@ export default function AdminPanel({ exit }) {
                     <input type="number" aria-label="Batas waktu dalam menit" required min="1" max="1440" step="1" value={minutes} onChange={e => setMinutes(e.target.value)} />
                   </div>
                 </div>
-                <button disabled={busy || !roster.trim() || Boolean(rosterError)} className="primary"><Plus />{rosterCount ? "Daftarkan " + rosterCount + " peserta ke " + chosen.label : "Daftarkan peserta"}</button>
+                <button disabled={busy || !roster.trim() || Boolean(rosterError)} className="primary"><Plus />{rosterCount ? "Daftarkan " + rosterCount + " peserta ke " + chosen.label + (mode === "latihan" ? " (latihan)" : "") : "Daftarkan peserta"}</button>
               </div>
             </div>
           </form>
           <div className="workPanel">
             <div className="sectionLine">
-              <h3>Rekap peserta</h3>
+              <h3>{view === "latihan" ? "Papan skor latihan" : "Rekap peserta"}</h3>
               <div className="actions">
                 <button type="button" className="secondary" onClick={() => load()} disabled={busy || dlBusy}><RefreshCw />Perbarui</button>
                 <button type="button" className="secondary" disabled={dlBusy} onClick={downloadScratchKey}><Download />Kunci jawaban Scratch</button>
-                {Object.entries(tracks).filter(([, t]) => t.bundle).map(([id, t]) => <button type="button" key={id} className="secondary" disabled={dlBusy} onClick={() => downloadSolution(id)}><Download />Kunci jawaban {t.label}</button>)}
+                {Object.entries(tracks).filter(([, t]) => t.bundle).map(([id, t]) => <button type="button" key={id} className="secondary" disabled={dlBusy} onClick={() => downloadSolution(id, view)}><Download />Kunci {view === "latihan" ? "latihan " : "jawaban "}{t.label}</button>)}
+                {view === "latihan" && <button type="button" className="secondary dangerBtn" disabled={!shown.length || busy || dlBusy} onClick={() => { setDelErr(""); setToDelete(shown); }}><Trash2 />Hapus semua data latihan</button>}
                 <button type="button" className="secondary" disabled={!shown.length || dlBusy} onClick={csv}><Download />Unduh CSV</button>
                 <button type="button" className="secondary" disabled={!hasAnySb3 || busy || dlBusy} onClick={() => downloadZip(shown.filter(r => rowFiles(r).length), filter === "all" ? "semua-berkas-debug-arena.zip" : "berkas-" + safeFileName(filter) + ".zip")}><Download />{dlBusy && !selected ? "Mengunduh…" : "Unduh semua berkas (.zip)"}</button>
               </div>
+            </div>
+            <div className="trackFilter" role="group" aria-label="Papan skor">
+              {[["lomba", "Papan lomba"], ["latihan", "Papan latihan"]].map(([id, label]) => (
+                <button type="button" key={id} aria-pressed={view === id} onClick={() => { setView(id); setFilter("all"); }}>{label}<span>{(rows || []).filter(r => (r.mode || "lomba") === id).length}</span></button>
+              ))}
             </div>
             <div className="trackFilter" role="group" aria-label="Filter track">
               {[{ id: "all", label: "Semua" }, ...trackChoices].map(t => (
@@ -411,7 +428,7 @@ export default function AdminPanel({ exit }) {
           <div className="resultsList">
             {isBundle(selected) && (
               <div style={{ alignItems: "center", gap: "12px" }}>
-                <span>Peta lengkap (10 misi)</span>
+                <span>Peta lengkap ({rowTotal(selected)} misi)</span>
                 {rowFiles(selected).includes(0) ? <span className="fileActions"><button type="button" className="secondary" disabled={dlBusy} onClick={() => downloadMission(selected, 0)}><Download size={15} />Unduh .{rowExt(selected)}</button></span> : <span className="muted">—</span>}
               </div>
             )}

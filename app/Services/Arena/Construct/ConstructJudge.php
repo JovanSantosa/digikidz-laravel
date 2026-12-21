@@ -50,6 +50,21 @@ final class ConstructJudge
     }
 
     /**
+     * Menilai tiga soal latihan sederhana (tombol start, platform solid, musuh dan nyawa).
+     *
+     * @param  array<string, mixed>  $project
+     * @return list<array{ok: bool, note?: string}>
+     */
+    public function judgePracticeSet(array $project): array
+    {
+        return [
+            $this->run($project, 'Latihan 1', $this->practiceStart(...)),
+            $this->run($project, 'Latihan 2', $this->practicePlatform(...)),
+            $this->run($project, 'Latihan 3', $this->practiceEnemy(...)),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $project
      * @return array{ok: bool, note?: string}
      */
@@ -374,6 +389,60 @@ final class ConstructJudge
         }
         if ($this->number($e->vars['SkorGame'] ?? 0) !== 0.0) {
             return 'Saat permainan dimulai ulang, Skor harus kembali 0.';
+        }
+
+        return null;
+    }
+
+    private function practiceStart(Engine $e): ?string
+    {
+        $button = $this->need($e, 'TombolStart');
+        $e->click($button->x, $button->y);
+        $e->tick();
+        if ($e->layoutName !== 'Latihan 1 Game') {
+            return 'Saat tombol START diklik, permainan harus pindah ke layout "Latihan 1 Game".';
+        }
+
+        return null;
+    }
+
+    private function practicePlatform(Engine $e): ?string
+    {
+        $digi = $this->need($e, 'Digi');
+        $board = $this->need($e, 'Papan');
+        $e->seconds(2);
+        if ($digi->y > $board->y - 30) {
+            return 'Digi jatuh menembus Papan. Papan harus kokoh supaya Digi bisa berdiri di atasnya.';
+        }
+
+        return null;
+    }
+
+    private function practiceEnemy(Engine $e): ?string
+    {
+        $enemy = $this->need($e, 'Musuh');
+        $player = $this->need($e, 'Pemain');
+        $lives = $this->variable($e, 'Nyawa');
+
+        $left = $right = $enemy->x;
+        for ($step = 0; $step < 80; $step++) {
+            $e->seconds(0.1);
+            $left = min($left, $enemy->x);
+            $right = max($right, $enemy->x);
+        }
+        if ($right - $left < 300) {
+            return 'Musuh harus berjalan terus ke kiri dan ke kanan tanpa berhenti.';
+        }
+        if ($this->number($e->vars['Nyawa']) !== $lives) {
+            return 'Nyawa tidak boleh berkurang sebelum musuh mengenai Digi.';
+        }
+
+        $player->x = $enemy->x;
+        $player->y = $enemy->y;
+        $e->seconds(0.3);
+        $now = $this->number($e->vars['Nyawa']);
+        if ($now !== $lives - 1) {
+            return 'Saat musuh mengenai Digi, Nyawa harus berkurang 1 (sekarang '.$this->show($now).', seharusnya '.$this->show($lives - 1).').';
         }
 
         return null;

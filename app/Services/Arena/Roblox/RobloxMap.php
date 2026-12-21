@@ -42,6 +42,21 @@ final class RobloxMap
         return $this->write([$house], []);
     }
 
+    /**
+     * Peta sesi latihan: tiga rumah latihan.
+     *
+     * @param  'starter'|'solution'  $variant
+     */
+    public function practiceSet(string $variant): string
+    {
+        $houses = [];
+        foreach ([0, 1, 2] as $index) {
+            $houses[] = $this->missions->practiceHouse($index, $this->plotFor($index), $variant === 'solution');
+        }
+
+        return $this->write($houses, []);
+    }
+
     private function plotFor(int $id): RobloxPlot
     {
         return new RobloxPlot(

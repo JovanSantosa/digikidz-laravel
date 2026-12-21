@@ -24,6 +24,7 @@ final class ArenaService
         private readonly RosterParser $rosterParser,
         private readonly TrackRegistry $tracks,
         private readonly ScratchVmJudge $vmJudge,
+        private readonly PracticeMissionCatalog $practiceCatalog,
     ) {}
 
     public function nowMs(): int
@@ -40,12 +41,12 @@ final class ArenaService
             return array_map(static fn (mixed $v): bool => (bool) $v, $row->checks);
         }
 
-        $fileTrack = $this->tracks->file($row->track);
+        $fileTrack = $this->tracks->file($row->track, $row->mode);
         if ($fileTrack !== null) {
             return array_fill(0, $fileTrack->missionCount(), false);
         }
 
-        $missions = $this->catalog->missions();
+        $missions = $this->catalogFor($row)->missions();
         $answers = is_array($row->answers) ? $row->answers : [];
         if ($answers === []) {
             return array_fill(0, count($missions), false);
@@ -53,7 +54,7 @@ final class ArenaService
 
         return array_map(
             fn (array $m): bool => array_key_exists($m['id'], $answers)
-                && $this->grader->pass($m['id'], $answers[$m['id']]),
+                && $this->graderFor($row)->pass($m['id'], $answers[$m['id']]),
             $missions,
         );
     }
@@ -86,16 +87,21 @@ final class ArenaService
             'revision' => $row->revision,
             'now' => $now,
             'track' => $row->track,
+            'mode' => $row->mode,
+            'missionCount' => $this->missionCount($row),
         ];
 
-        if ($this->tracks->file($row->track) === null) {
+        if ($this->tracks->file($row->track, $row->mode) === null) {
             $payload['currentMission'] = $row->current_mission;
             $payload['missionTimes'] = $this->missionTimes($row);
+            if ($includeAnswers && ArenaMode::fromEntry($row->mode) === ArenaMode::Practice) {
+                $payload['practiceMissions'] = $this->catalogFor($row)->missions();
+            }
         }
 
         if ($includeAnswers) {
             $answers = is_array($row->answers) ? $row->answers : [];
-            $fileTrack = $this->tracks->file($row->track);
+            $fileTrack = $this->tracks->file($row->track, $row->mode);
             if ($fileTrack instanceof BundleFileTrack && $finished === null && isset($answers[0]) && is_array($answers[0])) {
                 unset($answers[0]['notes']);
             }
@@ -122,13 +128,13 @@ final class ArenaService
     {
         $now = $this->nowMs();
         $rows = Entry::query()
-            ->select(['code', 'name', 'track', 'limit_minutes', 'started', 'finished', 'revision', 'score', 'checks', 'answers', 'current_mission', 'mission_times'])
+            ->select(['code', 'name', 'track', 'mode', 'limit_minutes', 'started', 'finished', 'revision', 'score', 'checks', 'answers', 'current_mission', 'mission_times'])
             ->get();
 
-        $missions = $this->catalog->missions();
         $entries = [];
 
         foreach ($rows as $row) {
+            $missions = $this->catalogFor($row)->missions();
             $answers = is_array($row->answers) ? $row->answers : [];
             $sb3Missions = [];
             foreach ($missions as $m) {
@@ -136,7 +142,7 @@ final class ArenaService
                     $sb3Missions[] = $m['id'];
                 }
             }
-            $fileTrack = $this->tracks->file($row->track);
+            $fileTrack = $this->tracks->file($row->track, $row->mode);
             $uploadMissions = [];
             if ($fileTrack !== null) {
                 foreach (array_keys($answers) as $missionId) {
@@ -150,7 +156,7 @@ final class ArenaService
             $item = $this->display($row, $now, false);
             $item['sb3Missions'] = $sb3Missions;
             $item['uploadMissions'] = $uploadMissions;
-            $item['missionCount'] = $fileTrack?->missionCount() ?? count($missions);
+            $item['missionCount'] = $this->missionCount($row);
             $entries[] = $item;
         }
 
@@ -178,6 +184,10 @@ final class ArenaService
             'entries' => $entries,
             'now' => $now,
             'tracks' => $this->trackSummaries(),
+            'practiceScratch' => array_map(
+                static fn (array $m): array => ['id' => $m['id'], 'title' => $m['title'], 'titleEn' => $m['titleEn'] ?? $m['title']],
+                $this->practiceCatalog->missions(),
+            ),
         ];
     }
 
@@ -193,6 +203,7 @@ final class ArenaService
                 'extension' => $fileTrack->extension(),
                 'missions' => $fileTrack->publicMissions(),
                 'bundle' => $fileTrack instanceof BundleFileTrack,
+                'practiceMissions' => $this->tracks->file($fileTrack->track()->value, ArenaMode::Practice->value)?->publicMissions() ?? [],
             ];
         }
 
@@ -202,8 +213,11 @@ final class ArenaService
     /**
      * @return array{entries: list<array<string, mixed>>, now: int, added: int}
      */
-    public function issueRoster(string $roster, int $minutes, string $track = 'scratch'): array
+    public function issueRoster(string $roster, int $minutes, string $track = 'scratch', string $mode = 'lomba'): array
     {
+        if (ArenaMode::tryFrom($mode) === null) {
+            throw new ArenaException('Jenis sesi tidak dikenal.');
+        }
         if ($minutes < 1 || $minutes > 1440) {
             throw new ArenaException('Isi durasi 1–1440 menit.');
         }
@@ -229,6 +243,7 @@ final class ArenaService
             'name' => $entry['name'],
             'code' => $entry['code'],
             'track' => $track,
+            'mode' => $mode,
             'limit_minutes' => $minutes,
             'answers' => '{}',
             'revision' => 0,
@@ -338,6 +353,9 @@ final class ArenaService
             return $this->display($row, $now);
         }
 
+        if (ArenaMode::fromEntry($row->mode) === ArenaMode::Practice) {
+            throw new ArenaException('Soal latihan dikerjakan dengan blok, bukan berkas .sb3.');
+        }
         if ($this->catalog->find($missionId) === null) {
             throw new ArenaException('Misi tidak valid.');
         }
@@ -413,18 +431,19 @@ final class ArenaService
             return $this->display($row, $now);
         }
 
-        $mission = $this->catalog->find($missionId);
+        $catalog = $this->catalogFor($row);
+        $mission = $catalog->find($missionId);
         if ($mission === null) {
             throw new ArenaException('Misi tidak valid.');
         }
 
         $this->ensureCurrentMission($row, $missionId);
 
-        if (ScratchVmJudge::handles($missionId)) {
+        if ($catalog === $this->catalog && ScratchVmJudge::handles($missionId)) {
             throw new ArenaException('Misi ini dikerjakan di editor Scratch penuh.');
         }
 
-        if (! $this->catalog->valid($mission, $program)) {
+        if (! $catalog->valid($mission, $program)) {
             throw new ArenaException('Susunan blok tidak valid.');
         }
 
@@ -435,7 +454,7 @@ final class ArenaService
 
         $answers[$missionId] = $program;
         $checks = $this->grades($row);
-        $checks[$missionId] = $this->grader->pass($missionId, $program);
+        $checks[$missionId] = $this->graderFor($row)->pass($missionId, $program);
         $score = count(array_filter($checks));
 
         $affected = $this->guardedUpdate($row->code, $revision, $now, [
@@ -572,7 +591,8 @@ final class ArenaService
 
         $extension = $fileTrack->extension();
         $name = $missionId === -1 ? 'practice' : ($fileTrack instanceof BundleFileTrack ? 'bundle' : (string) $missionId);
-        $override = 'starters/'.$fileTrack->track()->value.'/'.$name.'.'.$extension;
+        $folder = $fileTrack->track()->value.(ArenaMode::fromEntry($row->mode) === ArenaMode::Practice ? '-latihan' : '');
+        $override = 'starters/'.$folder.'/'.$name.'.'.$extension;
         $disk = Storage::disk($this->diskName());
         if ($disk->exists($override)) {
             $stored = $disk->get($override);
@@ -587,9 +607,9 @@ final class ArenaService
     /**
      * Berkas kunci jawaban panitia untuk track berkas tunggal (dipakai menguji penilai di editor).
      */
-    public function solutionFile(string $track): string
+    public function solutionFile(string $track, string $mode = 'lomba'): string
     {
-        $fileTrack = $this->tracks->file($track);
+        $fileTrack = $this->tracks->file($track, $mode);
         if (! $fileTrack instanceof BundleFileTrack) {
             throw new ArenaException('Track ini tidak punya berkas kunci jawaban.', 404);
         }
@@ -615,7 +635,7 @@ final class ArenaService
         }
 
         $next = $row->current_mission + 1;
-        if ($next >= count($this->catalog->missions())) {
+        if ($next >= $this->missionCount($row)) {
             throw new ArenaException('Ini misi terakhir. Kumpulkan jawabanmu untuk mengakhiri lomba.');
         }
 
@@ -685,7 +705,7 @@ final class ArenaService
         $answers = is_array($row->answers) ? $row->answers : [];
         $ref = $answers[$missionId] ?? null;
         $format = $ref['format'] ?? null;
-        $knownFormat = $format === 'sb3' || $format === $this->tracks->file($row->track)?->extension();
+        $knownFormat = $format === 'sb3' || $format === $this->tracks->file($row->track, $row->mode)?->extension();
         if (! $knownFormat || ! is_string($ref['key'] ?? null)) {
             throw new ArenaException(
                 $forAdmin ? 'Berkas .sb3 untuk misi ini tidak ditemukan.' : 'Proyek tersimpan tidak ditemukan.',
@@ -710,7 +730,7 @@ final class ArenaService
     {
         $row = Entry::query()->where('code', strtoupper(trim($rawCode)))->first();
 
-        return $row !== null && $this->tracks->file($row->track) !== null
+        return $row !== null && $this->tracks->file($row->track, $row->mode) !== null
             ? 'application/octet-stream'
             : 'application/x.scratch.sb3';
     }
@@ -724,7 +744,7 @@ final class ArenaService
     {
         $stored = is_array($row->mission_times) ? $row->mission_times : [];
         $times = [];
-        foreach ($this->catalog->missions() as $index => $mission) {
+        foreach ($this->catalogFor($row)->missions() as $index => $mission) {
             $times[] = match (true) {
                 $index === 0 => $row->started,
                 isset($stored[$index]) => (int) $stored[$index],
@@ -733,6 +753,23 @@ final class ArenaService
         }
 
         return $times;
+    }
+
+    private function catalogFor(Entry $row): MissionCatalog
+    {
+        return ArenaMode::fromEntry($row->mode) === ArenaMode::Practice ? $this->practiceCatalog : $this->catalog;
+    }
+
+    private function graderFor(Entry $row): BlockGrader
+    {
+        return ArenaMode::fromEntry($row->mode) === ArenaMode::Practice
+            ? new BlockGrader($this->practiceCatalog, PracticeMissionCatalog::FIXES)
+            : $this->grader;
+    }
+
+    private function missionCount(Entry $row): int
+    {
+        return $this->tracks->file($row->track, $row->mode)?->missionCount() ?? count($this->catalogFor($row)->missions());
     }
 
     private function ensureCurrentMission(Entry $row, int $missionId): void
@@ -748,14 +785,14 @@ final class ArenaService
 
     private function ensureScratchTrack(Entry $row): void
     {
-        if ($this->tracks->file($row->track) !== null) {
+        if ($this->tracks->file($row->track, $row->mode) !== null) {
             throw new ArenaException('Peserta ini mengikuti track lomba lain.', 409);
         }
     }
 
     private function requireFileTrack(Entry $row): FileTrack
     {
-        return $this->tracks->file($row->track)
+        return $this->tracks->file($row->track, $row->mode)
             ?? throw new ArenaException('Peserta ini tidak mengikuti track unggah berkas.', 409);
     }
 

@@ -31,6 +31,16 @@ final class RobloxJudge
     }
 
     /**
+     * Menilai tiga soal latihan sederhana (rumah Latihan1 sampai Latihan3).
+     *
+     * @return list<array{ok: bool, note?: string}>
+     */
+    public function judgePracticeSet(RbxlDocument $document): array
+    {
+        return array_values($this->judge($document, [0, 1, 2], true));
+    }
+
+    /**
      * @return array{ok: bool, note?: string}
      */
     public function judgePractice(RbxlDocument $document): array
@@ -42,14 +52,14 @@ final class RobloxJudge
      * @param  list<int>  $ids
      * @return array<int, array{ok: bool, note?: string}>
      */
-    private function judge(RbxlDocument $document, array $ids): array
+    private function judge(RbxlDocument $document, array $ids, bool $practiceSet = false): array
     {
         $results = [];
         $jobs = [];
         $replicated = $this->replicatedNodes($document);
 
         foreach ($ids as $id) {
-            $meta = $this->missions->find($id) ?? throw new \InvalidArgumentException('Misi tidak dikenal.');
+            $meta = ($practiceSet ? $this->missions->findPractice($id) : $this->missions->find($id)) ?? throw new \InvalidArgumentException('Misi tidak dikenal.');
             $house = $this->findHouse($document, (string) $meta['slug']);
             if ($house === null) {
                 $results[$id] = ['ok' => false, 'note' => 'Rumah "'.$meta['slug'].'" tidak ditemukan. Jangan hapus atau ganti nama Model rumah.'];
@@ -59,7 +69,7 @@ final class RobloxJudge
 
             $token = 'ARENA-'.bin2hex(random_bytes(12)).'-';
             $jobs[$id] = [
-                'program' => $this->program($id, $this->fromDocument($document, $house), $replicated, $token),
+                'program' => $this->program($id, $this->fromDocument($document, $house), $replicated, $token, $practiceSet),
                 'token' => $token,
             ];
         }
@@ -108,14 +118,14 @@ final class RobloxJudge
      * @param  array<string, mixed>  $house
      * @param  list<array<string, mixed>>  $replicated
      */
-    private function program(int $id, array $house, array $replicated, string $token): string
+    private function program(int $id, array $house, array $replicated, string $token, bool $practiceSet = false): string
     {
         $data = ['ws' => [$house], 'rs' => $replicated, 'sss' => [$this->fromWriterNode($this->missions->leaderstats())]];
 
         return "local H = (function()\n".$this->engine()."\nend)()\n"
             ."local Enum = H.Enum\nlocal Vector3 = H.Vector3\nlocal Color3 = H.Color3\n"
             .'H.load('.$this->literal($data).")\n"
-            ."H.run(function()\n".$this->missions->scenario($id)."\nend)\n"
+            ."H.run(function()\n".($practiceSet ? $this->missions->practiceScenario($id) : $this->missions->scenario($id))."\nend)\n"
             .'H.finish('.$this->literal($token).")\n";
     }
 

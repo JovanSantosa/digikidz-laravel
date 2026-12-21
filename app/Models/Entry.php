@@ -20,6 +20,7 @@ final class Entry extends Model
 
     protected $attributes = [
         'track' => 'scratch',
+        'mode' => 'lomba',
         'limit_minutes' => 30,
         'answers' => '{}',
         'revision' => 0,
@@ -30,6 +31,7 @@ final class Entry extends Model
         'code',
         'name',
         'track',
+        'mode',
         'limit_minutes',
         'started',
         'finished',

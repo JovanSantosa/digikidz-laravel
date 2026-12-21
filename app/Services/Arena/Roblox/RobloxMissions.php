@@ -92,6 +92,100 @@ final class RobloxMissions
     ];
 
     /**
+     * Tiga soal latihan sangat sederhana untuk sesi latihan (bukan lomba).
+     *
+     * @var list<array<string, string>>
+     */
+    private const PRACTICE_SET = [
+        [
+            'title' => 'Ubah Warna', 'titleEn' => 'Change the Colour', 'slug' => 'Latihan1_UbahWarna',
+            'goal' => 'Saat Tombol disentuh, Balok harus berubah menjadi warna Red (merah).',
+            'goalEn' => 'When the Tombol is touched, the Balok must turn Red.',
+            'hint' => 'Tombol / SkripTombol',
+        ],
+        [
+            'title' => 'Platform Tidak Jatuh', 'titleEn' => 'The Platform Must Not Fall', 'slug' => 'Latihan2_PlatformDiam',
+            'goal' => 'Platform jatuh ke bawah saat permainan dimulai. Perbaiki agar Platform tetap diam di tempatnya.',
+            'goalEn' => 'The Platform falls down when the game starts. Fix it so the Platform stays in place.',
+            'hint' => 'Platform (periksa Properties)',
+        ],
+        [
+            'title' => 'Lampu Menyala', 'titleEn' => 'Light It Up', 'slug' => 'Latihan3_LampuMenyala',
+            'goal' => 'Lampu masih terlihat biasa saja. Ubah Material Bohlam menjadi Neon supaya menyala.',
+            'goalEn' => 'The light still looks plain. Change the Bohlam Material to Neon so it glows.',
+            'hint' => 'Bohlam (periksa Properties)',
+        ],
+    ];
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function practiceSet(): array
+    {
+        $missions = [];
+        foreach (self::PRACTICE_SET as $index => $meta) {
+            $missions[] = ['id' => $index] + $meta;
+        }
+
+        return $missions;
+    }
+
+    /**
+     * Rumah latihan nomor $index (0 sampai 2).
+     *
+     * @return array<string, mixed>
+     */
+    public function practiceHouse(int $index, RobloxPlot $plot, bool $fixed): array
+    {
+        $meta = ['id' => $index] + (self::PRACTICE_SET[$index] ?? throw new \InvalidArgumentException('Soal latihan tidak dikenal.'));
+        $objects = match ($index) {
+            0 => $this->practiceColour($plot, $fixed),
+            1 => $this->practicePlatform($plot, $fixed),
+            default => $this->practiceLamp($plot, $fixed),
+        };
+
+        return $this->assembleHouse($index, $meta, $plot, $objects, true);
+    }
+
+    /**
+     * Kode uji Luau untuk soal latihan nomor $index.
+     */
+    public function practiceScenario(int $index): string
+    {
+        return match ($index) {
+            0 => <<<'LUA'
+H.boot()
+local house = H.house()
+local tombol, balok = H.need(house, "Tombol"), H.need(house, "Balok")
+H.touch(tombol, H.character().LeftFoot)
+H.advance(0.2)
+H.check(string.lower(balok.BrickColor.Name) == "bright red", "Setelah Tombol disentuh, Balok harus berwarna Red (merah).")
+LUA,
+            1 => <<<'LUA'
+H.boot()
+local platform = H.need(H.house(), "Platform")
+local y0 = platform.Position.Y
+H.advance(2)
+H.check(platform.Anchored, "Platform harus Anchored supaya tidak jatuh.")
+H.check(math.abs(platform.Position.Y - y0) < 0.1, "Platform tidak boleh bergerak turun.")
+LUA,
+            default => <<<'LUA'
+H.boot()
+local bohlam = H.need(H.house(), "Bohlam")
+H.check(bohlam.Material == Enum.Material.Neon, "Material Bohlam harus menjadi Neon.")
+LUA,
+        };
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function findPractice(int $index): ?array
+    {
+        return isset(self::PRACTICE_SET[$index]) ? ['id' => $index] + self::PRACTICE_SET[$index] : null;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function all(): array
@@ -151,6 +245,16 @@ final class RobloxMissions
             9 => $this->killBrick($plot, $fixed),
         };
 
+        return $this->assembleHouse($id, $meta, $plot, $objects, false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     * @param  list<array<string, mixed>>  $objects
+     * @return array<string, mixed>
+     */
+    private function assembleHouse(int $id, array $meta, RobloxPlot $plot, array $objects, bool $practiceSet): array
+    {
         $color = self::ACCENT;
         $children = [
             RobloxNodes::decor('Tanah', $plot->pos(0, 0.1, 0), [RobloxPlot::SIZE, 0.2, RobloxPlot::SIZE], [88, 150, 72], 'Grass'),
@@ -159,7 +263,7 @@ final class RobloxMissions
                 ...RobloxScenery::plot($plot, max(0, $id)),
                 ...$this->entrancePath($plot),
             ]),
-            ...$this->signs($id, $meta, $plot, $color),
+            ...$this->signs($id, $meta, $plot, $color, $practiceSet),
             ...$objects,
         ];
 
@@ -365,10 +469,10 @@ LUA,
      * @param  array{0: int, 1: int, 2: int}  $color
      * @return list<array<string, mixed>>
      */
-    private function signs(int $id, array $meta, RobloxPlot $plot, array $color): array
+    private function signs(int $id, array $meta, RobloxPlot $plot, array $color, bool $practiceSet = false): array
     {
         $e = static fn (string $text): string => htmlspecialchars($text, ENT_NOQUOTES);
-        $number = $id === -1 ? 'LATIHAN' : sprintf('MISI %02d', $id + 1);
+        $number = $practiceSet ? sprintf('LATIHAN %d', $id + 1) : ($id === -1 ? 'LATIHAN' : sprintf('MISI %02d', $id + 1));
         $accent = sprintf('#%02X%02X%02X', ...$color);
         $text = '<font size="64" color="#FFD54A"><b>'.$number.'</b></font>'.'
 '
@@ -387,7 +491,7 @@ LUA,
 '
             .'<font size="26" color="#C3C3E6"><b>English:</b> '.$e((string) $meta['goalEn']).'</font>';
 
-        $banner = $id === -1 ? 'LATIHAN  -  PRACTICE' : mb_strtoupper((string) $meta['titleEn']);
+        $banner = $practiceSet || $id === -1 ? 'LATIHAN  -  PRACTICE' : mb_strtoupper((string) $meta['titleEn']);
 
         return [
             RobloxNodes::panel('Papan', $plot->pos(0, 9.5, -17.5), [22.0, 16.0, 0.6], $plot->boardFace(), $text, [26, 22, 64], [255, 255, 255], 34, 'Left', 'Top'),
@@ -434,6 +538,50 @@ LUA, $fixed, [['Lime Gren', 'Lime green']]);
                 RobloxNodes::node('ClickDetector', 'ClickDetector', ['MaxActivationDistance' => 32.0]),
                 RobloxNodes::script('SkripTombol', $source),
             ]),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function practiceColour(RobloxPlot $plot, bool $fixed): array
+    {
+        $source = $this->code(<<<'LUA'
+-- Latihan 1: saat Tombol disentuh, Balok berubah warna.
+local tombol = script.Parent
+local balok = tombol.Parent.Balok
+
+tombol.Touched:Connect(function(hit)
+	balok.BrickColor = BrickColor.new("@@1@@")
+end)
+LUA, $fixed, [['Rd', 'Red']]);
+
+        return [
+            RobloxNodes::part('Tombol', $plot->pos(0, 0.8, 4), [5.0, 1.2, 5.0], [90, 200, 120], 'SmoothPlastic', [], [
+                RobloxNodes::script('SkripTombol', $source),
+            ]),
+            RobloxNodes::part('Balok', $plot->pos(0, 3.0, 10), [5.0, 5.0, 5.0], [240, 240, 240], 'SmoothPlastic'),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function practicePlatform(RobloxPlot $plot, bool $fixed): array
+    {
+        return [
+            RobloxNodes::part('Platform', $plot->pos(0, 3.0, 6), [10.0, 1.0, 6.0], [90, 140, 230], 'SmoothPlastic', ['Anchored' => $fixed]),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function practiceLamp(RobloxPlot $plot, bool $fixed): array
+    {
+        return [
+            RobloxNodes::decor('Tiang', $plot->pos(0, 5.1, 6), [1.0, 10.0, 1.0], [80, 80, 90], 'Metal'),
+            RobloxNodes::part('Bohlam', $plot->pos(0, 11.6, 6), [3.0, 3.0, 3.0], [255, 235, 140], $fixed ? 'Neon' : 'Plastic'),
         ];
     }
 

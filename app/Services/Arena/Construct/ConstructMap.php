@@ -63,6 +63,115 @@ final class ConstructMap
         ], 'DIGIKIDZ - Latihan Construct');
     }
 
+    /**
+     * Proyek latihan: tiga layout soal yang sangat sederhana (tombol start, platform solid, musuh dan nyawa).
+     *
+     * @param  'starter'|'solution'  $variant
+     */
+    public function practiceSet(string $variant): string
+    {
+        $fixed = $variant === 'solution';
+        $missions = [$this->practiceStartMission($fixed), $this->practicePlatformMission($fixed), $this->practiceEnemyMission($fixed)];
+        $layouts = [];
+        $sheets = [];
+        foreach ($missions as $mission) {
+            foreach ($mission as $part) {
+                $layouts[] = $part['layout'];
+                $sheets[] = $part['sheet'];
+            }
+        }
+
+        return $this->project->write([
+            'viewport' => self::VIEWPORT,
+            'types' => $this->practiceTypes($fixed),
+            'layouts' => $layouts,
+            'sheets' => $sheets,
+            'firstLayout' => 'Latihan 1',
+        ], 'DIGIKIDZ - Latihan Construct');
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function practiceTypes(bool $fixed): array
+    {
+        $sprite = static fn (string $art, array $behaviors = [], array $extra = []): array => ['plugin' => 'Sprite', 'art' => $art, 'behaviors' => $behaviors] + $extra;
+
+        return [
+            'LatarLangit' => ['plugin' => 'TiledBg', 'art' => 'langit'],
+            'LatarRumput' => ['plugin' => 'TiledBg', 'art' => 'rumput'],
+            'Soal' => ['plugin' => 'Text'],
+            'TeksLayar' => ['plugin' => 'Text'],
+            'TeksNyawa' => ['plugin' => 'Text'],
+            'TombolStart' => $sprite('kotak'),
+            'Digi' => $sprite('digi', [['Platform', 'Platform']]),
+            'Lantai' => $sprite('lantai', [['solid', 'Solid']]),
+            'Papan' => $sprite('lantai', $fixed ? [['solid', 'Solid']] : []),
+            'Pemain' => $sprite('digi'),
+            'Musuh' => $sprite('peluru', [['Bullet', 'Bullet']]),
+            'Dinding' => $sprite('dinding', [['solid', 'Solid']]),
+        ];
+    }
+
+    /**
+     * @return list<array{layout: array<string, mixed>, sheet: array<string, mixed>}>
+     */
+    private function practiceStartMission(bool $fixed): array
+    {
+        $start = $this->mission('Latihan 1', 'Latihan1', 'LatarLangit', 960, 540, [
+            ['type' => 'TeksLayar', 'x' => 300, 'y' => 150, 'w' => 360, 'h' => 60, 'text' => 'GAME DIGI', 'size' => 40],
+            $this->inst('TombolStart', 480, 330, 220, 70),
+            ['type' => 'TeksLayar', 'x' => 400, 'y' => 305, 'w' => 200, 'h' => 60, 'text' => 'START', 'size' => 40],
+        ], [
+            E::comment('Soal latihan: tombol START.'),
+            E::block([E::onObjectClicked('TombolStart')], [E::goToLayout($fixed ? 'Latihan 1 Game' : 'Latihan 1')]),
+        ]);
+        $game = $this->mission('Latihan 1 Game', 'Latihan1Game', 'LatarRumput', 960, 540, [
+            ['type' => 'TeksLayar', 'x' => 280, 'y' => 240, 'w' => 420, 'h' => 60, 'text' => 'GAME DIMULAI!', 'size' => 40],
+        ], [E::comment('Layar game.')], false);
+
+        return [$start, $game];
+    }
+
+    /**
+     * @return list<array{layout: array<string, mixed>, sheet: array<string, mixed>}>
+     */
+    private function practicePlatformMission(bool $fixed): array
+    {
+        return [$this->mission('Latihan 2', 'Latihan2', 'LatarLangit', 960, 540, [
+            $this->inst('Lantai', 480, 528, 960, 24),
+            $this->inst('Papan', 480, 380, 260, 24),
+            $this->inst('Digi', 480, 250, 48, 78),
+        ], [
+            E::comment('Soal latihan: Digi berdiri di atas Papan.'),
+        ])];
+    }
+
+    /**
+     * @return list<array{layout: array<string, mixed>, sheet: array<string, mixed>}>
+     */
+    private function practiceEnemyMission(bool $fixed): array
+    {
+        $enemy = $this->inst('Musuh', 480, 430, 56, 56);
+        $enemy['behaviors'] = ['Bullet' => ['speed' => 140, 'bounce-off-solids' => true]];
+
+        return [$this->mission('Latihan 3', 'Latihan3', 'LatarRumput', 960, 540, [
+            $this->inst('Lantai', 480, 528, 960, 24),
+            $this->inst('Dinding', 140, 430, 30, 120),
+            $this->inst('Dinding', 820, 430, 30, 120),
+            $enemy,
+            $this->inst('Pemain', 480, 150, 48, 78),
+            $this->label('TeksNyawa', 16, 12, 'Nyawa: 3'),
+        ], [
+            E::comment('Soal latihan: musuh berpatroli kiri kanan; mengenai Digi mengurangi Nyawa.'),
+            E::variable('Nyawa', 3),
+            E::block(
+                [E::onCollision('Musuh', 'Pemain')],
+                [$fixed ? E::subtract('Nyawa', 1) : E::add('Nyawa', 1), E::setText('TeksNyawa', '"Nyawa: " & Nyawa')],
+            ),
+        ])];
+    }
+
     // --- Jenis objek ---------------------------------------------------------------------------
 
     /**
@@ -456,13 +565,21 @@ final class ConstructMap
         $catalog = new ConstructMissions;
         $meta = $catalog->practice();
         $number = 0;
+        $label = 'MISI';
         foreach ($catalog->all() as $mission) {
             if ($mission['layout'] === $layout) {
                 $meta = $mission;
                 $number = $mission['id'] + 1;
             }
         }
-        $heading = $number > 0 ? sprintf('SOAL MISI %02d: %s', $number, $meta['title']) : 'SOAL LATIHAN: '.$meta['title'];
+        foreach ($catalog->practiceSet() as $mission) {
+            if ($mission['layout'] === $layout) {
+                $meta = $mission;
+                $number = $mission['id'] + 1;
+                $label = 'LATIHAN';
+            }
+        }
+        $heading = $number > 0 ? sprintf('SOAL %s %02d: %s', $label, $number, $meta['title']) : 'SOAL LATIHAN: '.$meta['title'];
 
         return implode('
 ', [$heading, $meta['goal'], 'EN: '.$meta['goalEn']]);

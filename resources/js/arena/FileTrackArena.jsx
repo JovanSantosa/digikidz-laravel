@@ -167,7 +167,19 @@ function UploadButton({ ext, disabled, onPick, children }) {
 export default function FileTrackArena({ entry, clock, onEntry, onFinish, onLeave }) {
   const info = entry.trackInfo;
   const ext = info.extension;
-  const guide = guides[ext] || guides.c3p;
+  const practiceSession = entry.mode === "latihan";
+  const baseGuide = guides[ext] || guides.c3p;
+  const guide = practiceSession
+    ? {
+        ...baseGuide,
+        walk: ext === "c3p"
+          ? "Ada 3 layout latihan (Latihan 1 sampai Latihan 3). Soal tertulis di dalam Construct 3: lihat teks \"SOAL LATIHAN\" tepat di bawah bingkai layout (zoom out atau scroll ke bawah)."
+          : "Ada 3 rumah latihan. Soal tiap rumah tertulis di papan besar di depannya (Indonesia dan Inggris), jadi bacalah langsung di dalam Roblox Studio.",
+        target: ext === "c3p"
+          ? "Buka layout \"Latihan 1\" sampai \"Latihan 3\": periksa event sheet dan Behaviors objeknya. Jangan mengganti nama layout, objek, atau variabel."
+          : baseGuide.target,
+      }
+    : baseGuide;
   const editorButton = ext === "c3p" ? <a data-tour="ft-editor" className="secondary" style={{ textDecoration: "none" }} href="https://editor.construct.net" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Buka editor Construct 3</a> : null;
   const missions = info.missions;
   const bundle = info.bundle === true;
@@ -240,8 +252,8 @@ export default function FileTrackArena({ entry, clock, onEntry, onFinish, onLeav
         <button type="button" className="back" onClick={onLeave}>‹ Kembali ke arena</button>
         <div className="sectionLine editorHead">
           <div>
-            <span className="eyebrow"><Bug />10 RUMAH MISI · {info.label.toUpperCase()}</span>
-            <h1>Satu peta, sepuluh misi</h1>
+            <span className="eyebrow"><Bug />{info.missions.length} {practiceSession ? "SOAL LATIHAN" : "RUMAH MISI"} · {info.label.toUpperCase()}</span>
+            <h1>{practiceSession ? "Satu berkas, tiga soal latihan" : "Satu peta, sepuluh misi"}</h1>
           </div>
           {clock}
         </div>
@@ -257,7 +269,7 @@ export default function FileTrackArena({ entry, clock, onEntry, onFinish, onLeav
             <UploadButton ext={ext} disabled={busy} onPick={file => pick(0, file)}>{last ? "Unggah ulang peta" : "Unggah peta hasil perbaikan"}</UploadButton>
           </div>
           <p className="fileStatus" aria-live="polite">
-            {busy ? "Mengunggah dan menilai 10 misi…" : last ? (
+            {busy ? `Mengunggah dan menilai ${missions.length} misi…` : last ? (
               <><FileCheck2 size={16} /> Terunggah pukul {new Date(last.at).toLocaleTimeString("id-ID")}. Hasil benar atau salah tampil setelah lomba selesai.</>
             ) : "Belum ada peta yang diunggah."}
           </p>
@@ -294,7 +306,7 @@ export default function FileTrackArena({ entry, clock, onEntry, onFinish, onLeav
         </div>
         <div className="workPanel fileTrack">
           <ol className="fileSteps" data-tour="ft-steps">
-            <li><b>Unduh</b> {bundle ? "satu berkas lomba berisi 10 misi" : "berkas awal tiap misi"} dari halaman ini.</li>
+            <li><b>Unduh</b> {bundle ? `satu berkas ${practiceSession ? "latihan" : "lomba"} berisi ${missions.length} misi` : "berkas awal tiap misi"} dari halaman ini.</li>
             <li><b>Buka</b> berkasnya di {guide.tool}. {guide.open}</li>
             <li><b>Perbaiki bug</b> sampai sesuai target misi. {guide.target}</li>
             <li><b>Unggah</b> hasilnya di sini. {guide.save}</li>

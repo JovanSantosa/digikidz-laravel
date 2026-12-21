@@ -174,6 +174,8 @@ end
 function BrickColor.new(value)
 	if type(value) == "string" then
 		local wanted = string.lower(value)
+		local alias = { red = "bright red", blue = "bright blue", green = "bright green", yellow = "bright yellow" }
+		wanted = alias[wanted] or wanted
 		for _, e in ipairs(BRICK_COLORS) do
 			if string.lower(e[1]) == wanted then
 				return makeBrick(e)

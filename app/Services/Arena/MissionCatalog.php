@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Arena;
 
-final class MissionCatalog
+class MissionCatalog
 {
     /** @var list<string> */
     public const AXES = ['x', 'y', 'skor', 'energi', 'ukuran', 'waktu', 'level', 'kostum', 'latar'];
@@ -26,7 +26,7 @@ final class MissionCatalog
     private const TRACE_MISSIONS = [5];
 
     /** @var list<array<string, mixed>>|null */
-    private ?array $cachedMissions = null;
+    protected ?array $cachedMissions = null;
 
     /**
      * @return list<array<string, mixed>>

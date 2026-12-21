@@ -36,10 +36,10 @@ final class RobloxMapTest extends TestCase
         $names = array_map(fn (int $ref): string => $document->get($ref)['name'], $document->children($workspace));
 
         $this->assertContains('Lobby', $names);
-        $this->assertContains('Misi01_PetiHarta', $names);
-        $this->assertContains('Misi10_BalapanWaktu', $names);
+        $this->assertContains('Misi01_KumpulPeti', $names);
+        $this->assertContains('Misi10_KillBrick', $names);
         $this->assertCount(10, array_filter($names, fn (string $n): bool => (bool) preg_match('/^Misi\d\d_/', $n)));
-        $this->assertStringContainsString('Value', $document->get($document->find('Workspace/Misi01_PetiHarta/Peti/SkripPeti'))['props']['Source']);
+        $this->assertStringContainsString('Value', $document->get($document->find('Workspace/Misi01_KumpulPeti/Peti/SkripPeti'))['props']['Source']);
     }
 
     public function test_reader_rejects_xml_truncated_and_garbage_files(): void
@@ -72,7 +72,7 @@ final class RobloxMapTest extends TestCase
     {
         $judge = $this->judge();
         $bytes = $this->map()->competition('solution');
-        $bytes = str_replace('Misi03_PohonTumbuh', 'Rumah03_Lainnyaaaa', $bytes);
+        $bytes = str_replace('Misi03_ObbyBerdiri', 'Rumah03_Lainnyaaaa', $bytes);
 
         $results = $judge->judgeAll(RbxlReader::read($bytes));
 
@@ -91,9 +91,7 @@ final class RobloxMapTest extends TestCase
 
         $results = $this->judge()->judgeAll($document);
 
-        $this->assertTrue($results[0]['ok']);
-        $this->assertTrue($results[2]['ok']);
-        $this->assertFalse($results[1]['ok']);
-        $this->assertFalse($results[6]['ok']);
+        $this->assertCount(10, $results);
+        $this->assertNotContains(true, array_column($results, 'ok'));
     }
 }

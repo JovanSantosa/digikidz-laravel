@@ -86,11 +86,11 @@ final class RobloxMap
         $welcome = '<font size="76" color="#FFD54A"><b>DIGIKIDZ DEBUG ARENA</b></font>'."\n"
             .'<font size="40" color="#7FE3FF"><b>Roblox Studio</b></font>'."\n\n"
             .'<b>Cara bermain</b>'."\n"
-            .$e('1. Ikuti jalan ke kanan. Ada 10 rumah misi, dari mudah sampai sulit.')."\n"
+            .$e('1. Ikuti jalan ke kanan. Ada 10 rumah misi.')."\n"
             .$e('2. Baca papan di depan rumah. Papan itu memberi tahu apa yang harus diperbaiki.')."\n"
             .$e('3. Cari skripnya di jendela Explorer, perbaiki bug-nya, lalu tekan Ctrl + S.')."\n"
             .$e('4. Unggah berkas yang sama ke web lomba. Satu berkas menilai semua misi!')."\n\n"
-            .'<font size="28" color="#C3C3E6"><b>English:</b> '.$e('Follow the road to the right to find 10 mission houses, from easy to hard. Read the sign, find the bug in the Explorer, fix it, press Ctrl + S and upload the same file.').'</font>';
+            .'<font size="28" color="#C3C3E6"><b>English:</b> '.$e('Follow the road to the right to find 10 mission houses. Read the sign, find the bug in the Explorer, fix it, press Ctrl + S and upload the same file.').'</font>';
 
         $stone = [172, 166, 156];
         $nodes = [

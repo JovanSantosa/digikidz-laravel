@@ -403,7 +403,7 @@ final class ConstructMap
         $brief = $withBrief ? $this->brief($layout) : null;
         $boxHeight = $withBrief ? $this->briefHeight((string) $brief, 940, 20) : 0;
         $main = $withBrief
-            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -$boxHeight - 20, 'w' => 940, 'h' => $boxHeight, 'text' => $brief, 'size' => 20]])
+            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -$boxHeight - 20, 'w' => 940, 'h' => $boxHeight, 'text' => $brief, 'size' => 20, 'color' => [0.1, 0.1, 0.25, 1]]])
             : $instances;
 
         return [
@@ -422,17 +422,29 @@ final class ConstructMap
     }
 
     /**
-     * Tinggi kotak teks soal menurut panjang teksnya: soal panjang diberi ruang lebih, soal pendek lebih rendah.
+     * Tinggi kotak teks soal menurut panjang teksnya: teks dipecah per kata seperti pembungkus baris Construct
+     * (huruf tebal Arial kira-kira 0,67 x ukuran, jarak baris 1,55 x ukuran) supaya tidak ada baris yang terpotong.
      */
     private function briefHeight(string $text, int $width, int $size): int
     {
-        $perLine = max(1, (int) floor($width / ($size * 0.56)));
+        $charWidth = $size * 0.67;
         $lines = 0;
         foreach (explode("\n", $text) as $paragraph) {
-            $lines += max(1, (int) ceil(mb_strlen($paragraph) / $perLine));
+            $lines++;
+            $used = 0.0;
+            foreach (preg_split('/\s+/', trim($paragraph)) ?: [] as $word) {
+                $wordWidth = mb_strlen($word) * $charWidth;
+                $needed = $used === 0.0 ? $wordWidth : $used + $charWidth + $wordWidth;
+                if ($used !== 0.0 && $needed > $width) {
+                    $lines++;
+                    $used = $wordWidth;
+                } else {
+                    $used = $needed;
+                }
+            }
         }
 
-        return (int) ($lines * $size * 1.3) + 30;
+        return (int) ceil($lines * $size * 1.55) + 12;
     }
 
     /**

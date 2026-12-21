@@ -57,8 +57,8 @@ final class RobloxMissions
         ],
         [
             'title' => 'Mengubah Warna Daun', 'titleEn' => 'Changing the Leaf Color', 'slug' => 'Misi07_WarnaDaun',
-            'goal' => 'Pemain harus mengklik daun sebanyak 6 kali. Tepat pada klik ke-6, warna daun harus berubah menjadi Royal Blue.',
-            'goalEn' => 'The player must click the leaf 6 times. On the 6th click, the leaf must change to Royal Blue.',
+            'goal' => 'Pemain harus mengaktifkan Proximity Prompt pada daun sebanyak 6 kali. Tepat pada aktivasi ke-6, warna daun harus berubah menjadi Royal Blue.',
+            'goalEn' => 'The player must activate the leaf\'s ProximityPrompt 6 times. On the 6th activation, the leaf must change to Royal Blue.',
             'hint' => 'Daun / SkripDaun',
         ],
         [
@@ -75,8 +75,8 @@ final class RobloxMissions
         ],
         [
             'title' => 'Kill Brick', 'titleEn' => 'Kill Brick', 'slug' => 'Misi10_KillBrick',
-            'goal' => 'Setiap kali karakter menyentuh Kill Brick, karakter tidak langsung mati, tetapi harus kehilangan 50% dari Health yang tersisa.',
-            'goalEn' => 'Each time the character touches the Kill Brick, they must lose 50% of their current Health instead of dying instantly.',
+            'goal' => 'Setiap kali karakter menyentuh Kill Brick, karakter tidak langsung mati, tetapi Health harus berkurang 50 HP.',
+            'goalEn' => 'Each time the character touches the Kill Brick, their Health must decrease by 50 HP instead of dying instantly.',
             'hint' => 'KillBrick / SkripKillBrick',
         ],
     ];
@@ -281,14 +281,14 @@ LUA,
             6 => <<<'LUA'
 H.boot()
 local daun = H.need(H.house(), "Daun")
-for klik = 1, 5 do
-	H.click(daun)
+for kali = 1, 5 do
+	H.trigger(daun)
 	H.advance(0.1)
-	H.check(string.lower(daun.BrickColor.Name) ~= "royal blue", "Klik ke-" .. klik .. ": warna Daun belum boleh berubah menjadi Royal blue.")
+	H.check(string.lower(daun.BrickColor.Name) ~= "royal blue", "Aktivasi ke-" .. kali .. ": warna Daun belum boleh berubah menjadi Royal blue.")
 end
-H.click(daun)
+H.trigger(daun)
 H.advance(0.1)
-H.check(string.lower(daun.BrickColor.Name) == "royal blue", "Tepat pada klik ke-6, warna Daun harus menjadi Royal blue.")
+H.check(string.lower(daun.BrickColor.Name) == "royal blue", "Tepat pada aktivasi ke-6, warna Daun harus menjadi Royal blue.")
 LUA,
             7 => <<<'LUA'
 H.boot()
@@ -330,10 +330,7 @@ end
 H.touch(brick, foot)
 H.advance(1.5)
 H.check(humanoid.Health > 0, "Karakter tidak boleh langsung mati saat menyentuh Kill Brick.")
-H.check(dekat(humanoid.Health, 50), "Sentuhan pertama: Health harus berkurang 50% (100 menjadi 50), sekarang " .. humanoid.Health .. ".")
-H.touch(brick, foot)
-H.advance(1.5)
-H.check(dekat(humanoid.Health, 25), "Sentuhan kedua: Health harus berkurang 50% dari sisanya (50 menjadi 25), sekarang " .. humanoid.Health .. ".")
+H.check(dekat(humanoid.Health, 50), "Sekali sentuh: Health harus berkurang 50 HP (100 menjadi 50), sekarang " .. humanoid.Health .. ".")
 LUA,
             default => throw new \InvalidArgumentException('Misi tidak dikenal.'),
         };
@@ -515,12 +512,12 @@ local batang = script.Parent
 local daun = batang.Parent.Daun
 local prompt = batang.ProximityPrompt
 
-prompt.@@1@@:Connect(function(player)
+prompt.Triggered:Connect(function(player)
 	batang.Size = batang.Size + Vector3.new(0, 2, 0)
 	batang.Position = batang.Position + Vector3.new(0, 1, 0)
 	daun.Position = daun.Position + Vector3.new(0, 2, 0)
 end)
-LUA, $fixed, [['Triggerd', 'Triggered']]);
+LUA, $fixed, []);
 
         return [
             RobloxNodes::part('Batang', $plot->pos(0, 3.2, 8), [2.0, 6.0, 2.0], [110, 75, 45], 'Wood', [], [
@@ -575,15 +572,15 @@ LUA, $fixed, [['"Lime green"', 'BrickColor.new("Lime green")'], ['Matrial', 'Mat
     private function leaf(RobloxPlot $plot, bool $fixed): array
     {
         $source = $this->code(<<<'LUA'
--- Misi 7: pada klik ke-6, warna daun berubah menjadi Royal blue.
+-- Misi 7: pada aktivasi prompt ke-6, warna daun berubah menjadi Royal blue.
 local daun = script.Parent
-local detektor = daun.ClickDetector
+local prompt = daun.ProximityPrompt
 
-local jumlahKlik = 0
+local jumlahAktivasi = 0
 
-detektor.MouseClick:Connect(function(player)
-	jumlahKlik = jumlahKlik + 1
-	if jumlahKlik == @@1@@ then
+prompt.Triggered:Connect(function(player)
+	jumlahAktivasi = jumlahAktivasi + 1
+	if jumlahAktivasi == @@1@@ then
 		daun.BrickColor = BrickColor.new("@@2@@")
 	end
 end)
@@ -592,7 +589,7 @@ LUA, $fixed, [['5', '6'], ['Royal Blu', 'Royal blue']]);
         return [
             RobloxNodes::decor('Batang', $plot->pos(0, 4.2, 6), [2.0, 8.0, 2.0], [110, 75, 45], 'Wood'),
             RobloxNodes::part('Daun', $plot->pos(0, 10.7, 6), [7.0, 5.0, 7.0], [70, 160, 70], 'Grass', [], [
-                RobloxNodes::node('ClickDetector', 'ClickDetector', ['MaxActivationDistance' => 32.0]),
+                RobloxNodes::node('ProximityPrompt', 'ProximityPrompt', ['ActionText' => 'Sentuh', 'ObjectText' => 'Daun', 'MaxActivationDistance' => 10.0]),
                 RobloxNodes::script('SkripDaun', $source),
             ]),
         ];
@@ -610,11 +607,11 @@ local prompt = tombol.ProximityPrompt
 local lampu = tombol.Parent.Lampu
 local laser = tombol.Parent.Laser
 
-prompt.Triggered:Connect(function(player)
+prompt.@@1@@:Connect(function(player)
 	lampu.BrickColor = BrickColor.new("Bright green")
-	@@1@@:Destroy()
+	laser:Destroy()
 end)
-LUA, $fixed, [['lazer', 'laser']]);
+LUA, $fixed, [['Tried', 'Triggered']]);
 
         return [
             RobloxNodes::decor('TiangLaserKiri', $plot->pos(-12, 3.0, 6), [1.5, 6.0, 1.5], [70, 70, 80], 'Metal'),
@@ -671,7 +668,7 @@ LUA, $fixed, [['ON', 'OFF'], ['OFF', 'ON']]);
     private function killBrick(RobloxPlot $plot, bool $fixed): array
     {
         $source = $this->code(<<<'LUA'
--- Misi 10: Kill Brick mengurangi Health karakter 50% dari Health yang tersisa.
+-- Misi 10: Kill Brick mengurangi Health karakter sebesar 50 HP.
 local brick = script.Parent
 local sedangMenyentuh = false
 
@@ -684,7 +681,7 @@ brick.Touched:Connect(function(hit)
 		sedangMenyentuh = false
 	end
 end)
-LUA, $fixed, [['0', 'humanoid.Health / 2']]);
+LUA, $fixed, [['0', 'humanoid.Health - 50']]);
 
         return [
             RobloxNodes::part('KillBrick', $plot->pos(0, 0.8, 6), [10.0, 1.2, 10.0], [220, 40, 40], 'Neon', [], [

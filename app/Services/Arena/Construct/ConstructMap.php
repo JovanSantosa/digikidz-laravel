@@ -56,7 +56,7 @@ final class ConstructMap
 
         return $this->project->write([
             'viewport' => self::VIEWPORT,
-            'types' => array_intersect_key($this->types($fixed), array_flip(['Digi1', 'Koin1', 'Skor1', 'Soal', 'LatarRumput'])),
+            'types' => array_intersect_key($this->types($fixed), array_flip(['Digi1', 'Koin1', 'Skor1', 'Soal', 'PapanSoal', 'LatarRumput'])),
             'layouts' => [$mission['layout']],
             'sheets' => [$mission['sheet']],
             'firstLayout' => 'Latihan',
@@ -101,6 +101,7 @@ final class ConstructMap
             'LatarLangit' => ['plugin' => 'TiledBg', 'art' => 'langit'],
             'LatarRumput' => ['plugin' => 'TiledBg', 'art' => 'rumput'],
             'Soal' => ['plugin' => 'Text'],
+            'PapanSoal' => ['plugin' => 'Sprite', 'art' => 'papan-soal', 'behaviors' => []],
             'TeksLayar' => ['plugin' => 'Text'],
             'TeksNyawa' => ['plugin' => 'Text'],
             'TombolStart' => $sprite('kotak'),
@@ -152,15 +153,15 @@ final class ConstructMap
      */
     private function practiceEnemyMission(bool $fixed): array
     {
-        $enemy = $this->inst('Musuh', 480, 430, 56, 56);
+        $enemy = $this->inst('Musuh', 480, 488, 56, 56);
         $enemy['behaviors'] = ['Bullet' => ['speed' => 140, 'bounce-off-solids' => true]];
 
         return [$this->mission('Latihan 3', 'Latihan3', 'LatarRumput', 960, 540, [
             $this->inst('Lantai', 480, 528, 960, 24),
-            $this->inst('Dinding', 140, 430, 30, 120),
-            $this->inst('Dinding', 820, 430, 30, 120),
+            $this->inst('Dinding', 140, 456, 30, 120),
+            $this->inst('Dinding', 820, 456, 30, 120),
             $enemy,
-            $this->inst('Pemain', 480, 150, 48, 78),
+            $this->inst('Pemain', 300, 477, 48, 78),
             $this->label('TeksNyawa', 16, 12, 'Nyawa: 3'),
         ], [
             E::comment('Soal latihan: musuh berpatroli kiri kanan; mengenai Digi mengurangi Nyawa.'),
@@ -190,6 +191,7 @@ final class ConstructMap
             'LatarMalam' => $tiled('malam'),
             'LatarLangit' => $tiled('langit'),
             'Soal' => $text,
+            'PapanSoal' => $sprite('papan-soal'),
 
             'Digi1' => $sprite('digi', [['EightDir', '8Direction']]),
             'Koin1' => $sprite('koin'),
@@ -512,7 +514,7 @@ final class ConstructMap
         $brief = $withBrief ? $this->brief($layout) : null;
         $boxHeight = $withBrief ? $this->briefHeight((string) $brief, 940, 20) : 0;
         $main = $withBrief
-            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -$boxHeight - 20, 'w' => 940, 'h' => $boxHeight, 'text' => $brief, 'size' => 20, 'color' => [0, 0.85, 1, 1]]])
+            ? array_merge($instances, [['type' => 'PapanSoal', 'x' => 470, 'y' => -$boxHeight / 2 - 20, 'w' => 968, 'h' => $boxHeight + 28, 'collisions' => false], ['type' => 'Soal', 'x' => 0, 'y' => -$boxHeight - 20, 'w' => 940, 'h' => $boxHeight, 'text' => $brief, 'size' => 20, 'color' => [0, 0.85, 1, 1]]])
             : $instances;
 
         return [

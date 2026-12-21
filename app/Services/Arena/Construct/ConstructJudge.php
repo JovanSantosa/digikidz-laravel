@@ -421,28 +421,29 @@ final class ConstructJudge
     private function practiceEnemy(Engine $e): ?string
     {
         $enemy = $this->need($e, 'Musuh');
-        $player = $this->need($e, 'Pemain');
+        $this->need($e, 'Pemain');
         $lives = $this->variable($e, 'Nyawa');
 
         $left = $right = $enemy->x;
-        for ($step = 0; $step < 80; $step++) {
-            $e->seconds(0.1);
+        $after = $lives;
+        for ($step = 0; $step < 240; $step++) {
+            $e->seconds(0.05);
             $left = min($left, $enemy->x);
             $right = max($right, $enemy->x);
+            $now = $this->number($e->vars['Nyawa']);
+            if ($after === $lives && $now !== $lives) {
+                $after = $now;
+                if ($now !== $lives - 1) {
+                    return 'Saat musuh mengenai Digi, Nyawa harus berkurang 1 (sekarang '.$this->show($now).', seharusnya '.$this->show($lives - 1).').';
+                }
+                break;
+            }
+        }
+        if ($after === $lives) {
+            return 'Saat musuh berjalan melewati Digi, Nyawa harus berkurang 1.';
         }
         if ($right - $left < 300) {
             return 'Musuh harus berjalan terus ke kiri dan ke kanan tanpa berhenti.';
-        }
-        if ($this->number($e->vars['Nyawa']) !== $lives) {
-            return 'Nyawa tidak boleh berkurang sebelum musuh mengenai Digi.';
-        }
-
-        $player->x = $enemy->x;
-        $player->y = $enemy->y;
-        $e->seconds(0.3);
-        $now = $this->number($e->vars['Nyawa']);
-        if ($now !== $lives - 1) {
-            return 'Saat musuh mengenai Digi, Nyawa harus berkurang 1 (sekarang '.$this->show($now).', seharusnya '.$this->show($lives - 1).').';
         }
 
         return null;

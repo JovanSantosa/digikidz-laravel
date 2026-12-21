@@ -76,15 +76,17 @@ final class ArenaPracticeModeTest extends TestCase
         $state = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'LAT02'])->assertOk();
 
         for ($id = 0; $id < 5; $id++) {
-            $state = $this->postJson('/api/arena', ['action' => 'save', 'code' => 'LAT02', 'id' => $id, 'revision' => $state->json('revision'), 'program' => $grader->solution($id)])->assertOk();
+            if ($id !== PracticeMissionCatalog::COSTUME_MISSION) {
+                $state = $this->postJson('/api/arena', ['action' => 'save', 'code' => 'LAT02', 'id' => $id, 'revision' => $state->json('revision'), 'program' => $grader->solution($id)])->assertOk();
+            }
             if ($id < 4) {
                 $state = $this->postJson('/api/arena', ['action' => 'advance', 'code' => 'LAT02', 'revision' => $state->json('revision')])->assertOk();
             }
         }
 
         $finished = $this->postJson('/api/arena', ['action' => 'finish', 'code' => 'LAT02', 'revision' => $state->json('revision')])->assertOk();
-        $this->assertSame(5, $finished->json('score'));
-        $this->assertSame(array_fill(0, 5, true), $finished->json('checks'));
+        $this->assertSame(4, $finished->json('score'));
+        $this->assertSame([true, true, false, true, true], $finished->json('checks'));
     }
 
     public function test_scratch_practice_starter_blocks_do_not_pass(): void
@@ -94,7 +96,9 @@ final class ArenaPracticeModeTest extends TestCase
         $missions = $state->json('practiceMissions');
 
         for ($id = 0; $id < 5; $id++) {
-            $state = $this->postJson('/api/arena', ['action' => 'save', 'code' => 'LAT07', 'id' => $id, 'revision' => $state->json('revision'), 'program' => ['event' => $missions[$id]['event'], 'blocks' => $missions[$id]['blocks']]])->assertOk();
+            if ($id !== PracticeMissionCatalog::COSTUME_MISSION) {
+                $state = $this->postJson('/api/arena', ['action' => 'save', 'code' => 'LAT07', 'id' => $id, 'revision' => $state->json('revision'), 'program' => ['event' => $missions[$id]['event'], 'blocks' => $missions[$id]['blocks']]])->assertOk();
+            }
             if ($id < 4) {
                 $state = $this->postJson('/api/arena', ['action' => 'advance', 'code' => 'LAT07', 'revision' => $state->json('revision')])->assertOk();
             }
@@ -102,6 +106,20 @@ final class ArenaPracticeModeTest extends TestCase
 
         $finished = $this->postJson('/api/arena', ['action' => 'finish', 'code' => 'LAT07', 'revision' => $state->json('revision')])->assertOk();
         $this->assertSame(0, $finished->json('score'));
+    }
+
+    public function test_costume_practice_mission_is_a_real_costume_scenario_not_a_block_program(): void
+    {
+        $this->issue('LAT10', 'scratch', 'latihan');
+        $state = $this->postJson('/api/arena', ['action' => 'start', 'code' => 'LAT10'])->assertOk();
+        $state->assertJsonPath('practiceMissions.2.scenario', 'latihanKostum');
+
+        $this->postJson('/api/arena', ['action' => 'save', 'code' => 'LAT10', 'id' => 0, 'revision' => $state->json('revision'), 'program' => ['event' => 'kanan', 'blocks' => []]])->assertOk();
+        $state = $this->postJson('/api/arena', ['action' => 'advance', 'code' => 'LAT10', 'revision' => $state->json('revision') + 1])->assertOk();
+        $state = $this->postJson('/api/arena', ['action' => 'advance', 'code' => 'LAT10', 'revision' => $state->json('revision')])->assertOk();
+
+        $this->postJson('/api/arena', ['action' => 'save', 'code' => 'LAT10', 'id' => 2, 'revision' => $state->json('revision'), 'program' => ['event' => 'spasi', 'blocks' => []]])
+            ->assertStatus(400);
     }
 
     public function test_scratch_practice_has_no_sixth_mission(): void

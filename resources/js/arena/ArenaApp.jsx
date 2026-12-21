@@ -277,7 +277,6 @@ export default function App(){
    <div className={"heroCollapse"+(heroTrack==="scratch"?"":" off")} aria-hidden={heroTrack!=="scratch"} inert={heroTrack!=="scratch"||undefined}><div><ScratchLanguagePicker value={scratchLocale} onChange={changeScratchLocale}/></div></div>
    <div className="actions">
     <button type="button" className="primary launch" onClick={enter}><Play fill="currentColor"/>{entry?.finished?"Lihat ucapan":entry?.started?"Lanjutkan lomba":"Mulai lomba"}</button>
-    <button type="button" className={"secondary trial"+(heroTrack==="scratch"?"":" off")} disabled={heroTrack!=="scratch"} tabIndex={heroTrack==="scratch"?undefined:-1} aria-hidden={heroTrack!=="scratch"} onClick={demo}><FlaskConical/>Coba latihan</button>
    </div>
   </div>
   <div className="heroStage" aria-hidden="true">

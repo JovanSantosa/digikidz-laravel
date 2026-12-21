@@ -12,7 +12,7 @@ use Tests\TestCase;
 final class ScratchVmJudgeTest extends TestCase
 {
     /**
-     * @return array<string, array{int}>
+     * @return array<string, array{int|string}>
      */
     public static function scenarioMissions(): array
     {
@@ -22,11 +22,12 @@ final class ScratchVmJudgeTest extends TestCase
             'ekspresi karakter' => [7],
             'berganti latar' => [8],
             'naik level' => [9],
+            'latihan ganti kostum' => ['latihanKostum'],
         ];
     }
 
     #[DataProvider('scenarioMissions')]
-    public function test_starter_project_fails_and_fixed_project_passes_in_the_real_scratch_vm(int $missionId): void
+    public function test_starter_project_fails_and_fixed_project_passes_in_the_real_scratch_vm(int|string $missionId): void
     {
         $judge = app(ScratchVmJudge::class);
 
@@ -51,12 +52,12 @@ final class ScratchVmJudgeTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function scenarioProject(int $missionId, bool $fixed): array
+    private function scenarioProject(int|string $missionId, bool $fixed): array
     {
         $module = base_path('resources/js/lib/scenarios.mjs');
         $code = 'import {scenarioProject} from '.json_encode('file:///'.str_replace('\\', '/', $module)).';'
             .'const asset=f=>({assetId:"0123456789abcdef0123456789abcdef",ext:f.split(".").pop()});'
-            .'process.stdout.write(JSON.stringify(scenarioProject('.$missionId.','.($fixed ? 'true' : 'false').',asset)));';
+            .'process.stdout.write(JSON.stringify(scenarioProject('.json_encode($missionId).','.($fixed ? 'true' : 'false').',asset)));';
         $process = new Process(['node', '--input-type=module', '-e', $code]);
         $process->run();
         $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());

@@ -7,7 +7,8 @@ const uid = () => "s" + (++seq);
 const num = (n, type = 4) => [1, [type, String(n)]];
 
 export const scenarioIds = [5, 6, 7, 8, 9];
-export const isScenario = m => scenarioIds.includes(m?.id);
+export const scenarioKey = m => m?.scenario ?? m?.id;
+export const isScenario = m => scenarioIds.includes(m?.id) || typeof m?.scenario === "string";
 
 /** Kumpulan pembuat blok. Tiap fungsi mengembalikan deskripsi; compileScript() menyusunnya jadi blok Scratch. */
 export const b = {
@@ -29,6 +30,7 @@ export const b = {
  show: () => ({ op: "looks_show" }),
  goXY: (x, y) => ({ op: "motion_gotoxy", inputs: { X: num(x), Y: num(y) } }),
  goRandom: () => ({ op: "motion_goto", inputs: { TO: [1, "menu:_random_"] }, menu: { id: "menu:_random_", op: "motion_goto_menu", fields: { TO: ["_random_", null] } } }),
+ nextCostume: () => ({ op: "looks_nextcostume" }),
  costume: name => ({ op: "looks_switchcostumeto", inputs: { COSTUME: [1, "menu:" + name] }, menu: { id: "menu:" + name, op: "looks_costume", fields: { COSTUME: [name, null] } } }),
  backdrop: name => ({ op: "looks_switchbackdropto", inputs: { BACKDROP: [1, "menu:" + name] }, menu: { id: "menu:" + name, op: "looks_backdrops", fields: { BACKDROP: [name, null] } } }),
  // kondisi
@@ -126,6 +128,20 @@ export const scenarios = {
     [b.flag(), b.set("skor", 0), b.show(), b.forever([
      b.if(b.touching("Karakter"), [b.change("skor", fixed ? 10 : 1), b.hide(), fixed ? b.goRandom() : b.goXY(90, 60), b.show()]),
     ])],
+   ] },
+  ],
+ },
+ // Latihan 3: Ganti Kostum (soal latihan, bukan misi lomba)
+ latihanKostum: {
+  variables: [],
+  stage: defaultBackdrop,
+  build: fixed => [
+   { name: "Kirby", costumes: [
+    { name: "Kirby", file: ASSET.kirby }, { name: "Sword Kirby", file: ASSET.sword }, { name: "Hammer Kirby", file: ASSET.hammer },
+   ], x: 0, y: -100, size: 100, scripts: [
+    [b.flag(), b.costume("Kirby")],
+    [b.key("space"), fixed ? b.nextCostume() : b.costume("Kirby")],
+    ...arrows(),
    ] },
   ],
  },

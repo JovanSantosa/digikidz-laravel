@@ -360,8 +360,9 @@ final class ArenaService
         $this->ensureCurrentMission($row, $missionId);
 
         $project = $this->sb3Reader->read($bytes);
-        $result = $catalog === $this->catalog && ScratchVmJudge::handles($missionId)
-            ? $this->vmJudge->assess($missionId, $project)
+        $scenario = $catalog->scenarioKey($missionId);
+        $result = $scenario !== null
+            ? $this->vmJudge->assess($scenario, $project)
             : $this->scratchJudge->assessScratch(
                 $project,
                 $this->graderFor($row)->solution($missionId),
@@ -437,7 +438,7 @@ final class ArenaService
 
         $this->ensureCurrentMission($row, $missionId);
 
-        if ($catalog === $this->catalog && ScratchVmJudge::handles($missionId)) {
+        if ($catalog->scenarioKey($missionId) !== null) {
             throw new ArenaException('Misi ini dikerjakan di editor Scratch penuh.');
         }
 

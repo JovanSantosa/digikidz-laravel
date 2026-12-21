@@ -77,6 +77,7 @@ async function boot(project) {
   at(name, other) { const o = world.sprite(other); world.sprite(name).setXY(o.x, o.y); },
   costume: t => t.getCostumes()[t.currentCostume]?.name,
   value: name => Number(world.variable(name).value),
+  press(key) { vm.postIOData("keyboard", { key, isDown: true }); world.run(0.1); vm.postIOData("keyboard", { key, isDown: false }); world.run(0.1); },
  };
  return world;
 }
@@ -88,6 +89,19 @@ function hasBlock(project, ...opcodes) {
 }
 
 const scenarios = {
+ // Latihan 3: Ganti Kostum
+ latihanKostum: async project => {
+  const w = await boot(project);
+  w.flag(); w.run(0.3);
+  const kirby = w.sprite("Kirby");
+  must(norm(w.costume(kirby)) === "kirby", "Kirby harus memulai dengan kostum Kirby.");
+  const expected = ["sword kirby", "hammer kirby", "kirby"];
+  for (const name of expected) {
+   w.press(" ");
+   must(norm(w.costume(kirby)) === name, "Setiap kali spasi ditekan, kostum harus berganti ke kostum berikutnya.");
+  }
+  return "ok";
+ },
  // Misi 6: Mengumpulkan Koin
  5: async project => {
   const w = await boot(project);
@@ -193,8 +207,8 @@ const scenarios = {
 };
 
 (async () => {
- const id = Number(process.argv[2]);
- const run = scenarios[id];
+ const arg = String(process.argv[2]);
+ const run = scenarios[/^\d+$/.test(arg) ? Number(arg) : arg];
  if (!run) { out({ ok: false, note: "Misi ini tidak memakai penilai skenario." }); return; }
  let raw = "";
  for await (const chunk of process.stdin) raw += chunk;

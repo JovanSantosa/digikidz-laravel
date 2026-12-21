@@ -36,7 +36,7 @@ final class ScratchVmJudge
      * @param  array<string, mixed>  $project
      * @return array{ok: bool, note?: string}
      */
-    public function assess(int $missionId, array $project): array
+    public function assess(int|string $missionId, array $project): array
     {
         $json = json_encode($project, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false) {

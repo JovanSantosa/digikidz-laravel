@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Arena;
 
+use App\Services\Arena\Vm\ScratchVmJudge;
+
 class MissionCatalog
 {
     /** @var list<string> */
@@ -76,6 +78,14 @@ class MissionCatalog
     public function usesTrace(int $id): bool
     {
         return in_array($id, self::TRACE_MISSIONS, true);
+    }
+
+    /**
+     * Kunci skenario penilai Scratch VM untuk misi ini, atau null bila dinilai dengan penilai blok.
+     */
+    public function scenarioKey(int $id): ?string
+    {
+        return ScratchVmJudge::handles($id) ? (string) $id : null;
     }
 
     public function find(int $id): ?array

@@ -1,7 +1,7 @@
 import {zipSync,strToU8} from "fflate";
 import costumes from "./costumes.json";
 import {initial} from "./missions.mjs";
-import {isScenario,scenarioProject} from "./scenarios.mjs";
+import {isScenario,scenarioKey,scenarioProject} from "./scenarios.mjs";
 export const variableIds={skor:"arena-score",energi:"arena-energy",waktu:"arena-time",level:"arena-level",kostum:"arena-costume",latar:"arena-backdrop"};
 const ids=variableIds;
 const spriteNames={3:"Portal"};
@@ -70,7 +70,7 @@ export async function buildProjectFile(m,p,fixed=false){
 
 async function buildScenarioFile(m,fixed){
  const files={},wanted=new Set();
- const probe=scenarioProject(m.id,fixed,file=>{wanted.add(file);return {assetId:costumes[file],ext:file.split(".").pop()};});
+ const probe=scenarioProject(scenarioKey(m),fixed,file=>{wanted.add(file);return {assetId:costumes[file],ext:file.split(".").pop()};});
  await Promise.all([...wanted].map(async file=>{
   const response=await fetch("/art/"+file);if(!response.ok)throw Error("Aset proyek belum bisa dimuat.");
   files[costumes[file]+"."+file.split(".").pop()]=new Uint8Array(await response.arrayBuffer());

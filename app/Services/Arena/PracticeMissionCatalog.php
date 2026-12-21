@@ -10,6 +10,10 @@ namespace App\Services\Arena;
  */
 final class PracticeMissionCatalog extends MissionCatalog
 {
+    public const COSTUME_MISSION = 2;
+
+    public const COSTUME_SCENARIO = 'latihanKostum';
+
     /**
      * Perbaikan satu blok untuk tiap soal latihan (kunci jawaban).
      *
@@ -22,6 +26,11 @@ final class PracticeMissionCatalog extends MissionCatalog
         ['i' => 0, 'value' => 'y'],
         ['i' => 0, 'mode' => 'set'],
     ];
+
+    public function scenarioKey(int $id): ?string
+    {
+        return $id === self::COSTUME_MISSION ? self::COSTUME_SCENARIO : null;
+    }
 
     /**
      * @return list<array<string, mixed>>
@@ -38,7 +47,7 @@ final class PracticeMissionCatalog extends MissionCatalog
         $rows = [
             ['Geser Kanan', 'Move Right', 'robot', 'Setiap kali panah kanan ditekan, robot harus bergeser 20 langkah ke kanan.', 'Each time you press the right arrow, move the robot 20 steps to the right.', 'kanan', [$change('x', -20)]],
             ['Geser Kiri', 'Move Left', 'robot', 'Saat bendera hijau diklik, robot harus bergeser 15 langkah ke kiri.', 'When the green flag is clicked, move the robot 15 steps to the left.', 'bendera', [$change('x', 15)]],
-            ['Ganti Kostum', 'Change Costume', 'star', 'Setiap kali spasi ditekan, kostum harus berganti ke kostum berikutnya (kostum bertambah 1).', 'Each time you press space, switch to the next costume (kostum goes up by 1).', 'spasi', [$set('kostum', 1)]],
+            ['Ganti Kostum', 'Change Costume', 'star', 'Setiap kali spasi ditekan, kostum harus berganti ke kostum berikutnya.', 'Each time you press space, switch to the next costume.', 'spasi', [$set('kostum', 1)]],
             ['Naik ke Atas', 'Go Up', 'rocket', 'Setiap kali panah atas ditekan, roket harus naik 10 langkah (sumbu y).', 'Each time you press the up arrow, move the rocket up 10 steps (y axis).', 'atas', [$change('x', 10)]],
             ['Mulai dari Skor 0', 'Start at Score 0', 'flag', 'Saat bendera hijau diklik, skor harus selalu menjadi 0.', 'When the green flag is clicked, the score (skor) must always become 0.', 'bendera', [$change('skor', 0)]],
         ];
@@ -56,6 +65,7 @@ final class PracticeMissionCatalog extends MissionCatalog
                 'goalEn' => $goalEn,
                 'event' => $event,
                 'blocks' => $blocks,
+                ...($i === self::COSTUME_MISSION ? ['scenario' => self::COSTUME_SCENARIO] : []),
             ];
         }
 

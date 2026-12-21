@@ -256,14 +256,16 @@ final class ConstructMap
     {
         $bullet = $this->inst('Peluru6', -200, -200, 24, 24);
         $bullet['behaviors'] = ['Bullet' => ['speed' => 600]];
-        $broken = $this->inst('Papan6', 760, 380, 180, 24);
-        $broken['collisions'] = $fixed;
+        $boards = [];
+        foreach ([[330, 380], [540, 220], [760, 380]] as [$x, $y]) {
+            $board = $this->inst('Papan6', $x, $y, 180, 24);
+            $board['collisions'] = $fixed;
+            $boards[] = $board;
+        }
 
         return $this->mission('Misi 06', 'Misi06', 'LatarMalam', 960, 540, [
             $this->inst('Meriam6', 80, 480, 150, 56),
-            $this->inst('Papan6', 330, 380, 180, 24),
-            $this->inst('Papan6', 540, 220, 180, 24),
-            $broken,
+            ...$boards,
             $bullet,
         ], [
             E::comment('Misi: platform yang terkena peluru harus jatuh. Variabel objek Jatuh = 1 berarti platform sedang jatuh.'),

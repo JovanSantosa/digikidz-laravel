@@ -106,7 +106,7 @@ final class ConstructTrackTest extends TestCase
         $this->assertTrue($this->track->assess($steering, 7)['ok']);
     }
 
-    public function test_falling_platform_mission_fails_while_one_platform_ignores_collisions(): void
+    public function test_falling_platform_mission_needs_collisions_enabled_on_every_platform(): void
     {
         $starter = $this->track->assess($this->map->competition('starter'), 5);
         $this->assertFalse($starter['ok']);
@@ -116,6 +116,11 @@ final class ConstructTrackTest extends TestCase
             $files['layouts/Misi 06.json'] = str_replace('"enable-collisions": false', '"enable-collisions": true', $files['layouts/Misi 06.json']);
         });
         $this->assertTrue($this->track->assess($fixed, 5)['ok']);
+
+        $partly = $this->mutate($this->map->competition('starter'), function (array &$files): void {
+            $files['layouts/Misi 06.json'] = preg_replace('/"enable-collisions": false/', '"enable-collisions": true', $files['layouts/Misi 06.json'], 1);
+        });
+        $this->assertFalse($this->track->assess($partly, 5)['ok']);
     }
 
     public function test_lives_mission_ships_the_remove_at_zero_lives_event_in_the_starter(): void

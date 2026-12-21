@@ -512,7 +512,7 @@ final class ConstructMap
         $brief = $withBrief ? $this->brief($layout) : null;
         $boxHeight = $withBrief ? $this->briefHeight((string) $brief, 940, 20) : 0;
         $main = $withBrief
-            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -$boxHeight - 20, 'w' => 940, 'h' => $boxHeight, 'text' => $brief, 'size' => 20, 'color' => [0.1, 0.1, 0.25, 1]]])
+            ? array_merge($instances, [['type' => 'Soal', 'x' => 0, 'y' => -$boxHeight - 20, 'w' => 940, 'h' => $boxHeight, 'text' => $brief, 'size' => 20, 'color' => [0, 0.85, 1, 1]]])
             : $instances;
 
         return [
